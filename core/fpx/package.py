@@ -467,6 +467,37 @@ class _Builder:
             })
         return out
 
+    def crowd(self, tid: int) -> dict | None:
+        """The team's crowd as the game has it: 'flags' = the 4 flag pictures (flag_<team>.rx3, in its order),
+        'banner' = the big banner of the stands (banner_<team>.rx3; a team without one shows the game's banner_0)."""
+        out = {}
+        for key, path in self.src.crowd_paths(tid).items():
+            what = f'team {tid} crowd {key}'
+            data = self._read(path, what)
+            if data is None:
+                continue
+            try:
+                pics = images.crowd_textures(data)
+            except images.UNREADABLE as e:
+                self.warnings.append(f'{what}: {path} ({e})')
+                continue
+            if not pics:
+                continue
+            base = f'teams/{tid}/crowd'
+            if key == 'flags':
+                names = [f'{base}/flag_{i}.png' for i in range(len(pics))]
+                for name, img in zip(names, pics):
+                    self.files[name] = images.png(img)
+                entry = {'images': names}
+            else:
+                self.files[f'{base}/banner.png'] = images.png(pics[0])
+                entry = {'image': f'{base}/banner.png'}
+            entry['source_path'] = path
+            if self.opt.include_originals:
+                entry['original'] = self._original(path, data)
+            out[key] = entry
+        return out or None
+
     def team(self, tid: int, pick: TeamPick) -> dict | None:
         row = self.src.teams.get(tid)
         if row is None:
@@ -516,6 +547,7 @@ class _Builder:
             'overall': row.get('overallrating'),
             'crest': crest,
             'kits': kits,
+            'crowd': self.crowd(tid),
             'roster': [{'player_id': ln['playerid'], 'jersey_number': ln.get('jerseynumber'),
                         'position': ln.get('position'), 'position_name': fifa14.position_name(ln.get('position'))}
                        for ln in links],
@@ -552,6 +584,8 @@ class _Builder:
             if all(k in {v['kind'] for v in stored.values()} for k in fifa14.FACE_REQUIRED):
                 face = {'files': stored}
                 self._note_generic(pid, row, stored)
+        if face is None:
+            self._note_generic(pid, row, {})
         raw = self.src.related_rows('playerid', pid)
         name_ids = {row.get(c) for c in ('firstnameid', 'lastnameid', 'commonnameid', 'playerjerseynameid')}
         names_rows = [r for i in sorted(n for n in name_ids if isinstance(n, int))
@@ -581,9 +615,10 @@ class _Builder:
         }
 
     def _note_generic(self, pid: int, row: dict, stored: dict) -> None:
-        """A real face without its own eyes, hair or hair seen from afar: the source game shows the generic ones of
-        the player's codes (eyecolorcode, hairtypecode) in their place, so the package takes those generic files too
-        (generic_parts). Hair code 0 is no hair (the game has no generic of it): nothing to take."""
+        """A real face without its own eyes, hair or hair seen from afar, or no real face at all (a generic head,
+        stored = {}): the source game shows the generic ones of the player's codes (eyecolorcode, hairtypecode), so
+        the package takes those generic files too (generic_parts; a patch of the source may have added codes the
+        destination lacks). Hair code 0 is no hair (the game has no generic of it): nothing to take."""
         paths = {p.lower() for p in stored}
         eyes = isinstance(row.get('eyecolorcode'), int) and row['eyecolorcode'] > 0
         if eyes and GENERIC_FACE_OWN['eyes'].format(pid) not in paths:

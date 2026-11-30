@@ -70,6 +70,13 @@ def kit_textures(data: bytes) -> dict[str, Image.Image]:
     return {part: rx3.to_image(d, rx3.by_name(d, name)).convert('RGB') for part, name in KIT_TEXTURES.items()}
 
 
+def crowd_textures(data: bytes) -> list[Image.Image]:
+    """Every texture of a crowd file in order: the 4 flags of flag_<team>.rx3, the one picture of banner_<team>.rx3.
+    A file it cannot read raises one of UNREADABLE."""
+    d = rx3.unpack(data)
+    return [rx3.to_image(d, t).convert('RGBA') for t in rx3.textures(d)]
+
+
 def _is_background(px) -> bool:
     r, g, b, a = px
     return a < 16 or (r >= 235 and g >= 235 and b >= 235)

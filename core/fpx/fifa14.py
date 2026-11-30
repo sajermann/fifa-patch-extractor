@@ -56,6 +56,9 @@ LANGUAGE_NAME_KINDS = {'team': (TEAM_NAME_STRINGS, ('TeamName_', 'CT_TeamName_')
 
 # pictures (game paths; {} = the id)
 CREST = 'data/ui/imgassets/crest/l{}.dds'
+# the team's crowd: 4 big flags (one texture each, the crest on stripes of its colors) and the big banner of the stands
+CROWD_FLAG = 'data/sceneassets/flag/flag_{}.rx3'
+CROWD_BANNER = 'data/sceneassets/banner/banner_{}.rx3'
 PHOTO = 'data/ui/imgassets/heads/p{}.dds'
 LEAGUE_IMAGES = {'logo': 'data/ui/imgassets/league/l{}.dds', 'banner': 'data/ui/imgassets/league512x128/l{}.dds'}
 FLAG_FOLDERS = re.compile(r'data/ui/imgassets/flags(\d+)x(\d+)/')
@@ -427,6 +430,11 @@ class Fifa14Source:
 
     def crest_path(self, tid: int) -> str | None:
         return self._existing(CREST.format(tid))
+
+    def crowd_paths(self, tid: int) -> dict[str, str]:
+        """{'flags', 'banner'}: the team's crowd files the game has (CROWD_FLAG, CROWD_BANNER)."""
+        found = {'flags': self._existing(CROWD_FLAG.format(tid)), 'banner': self._existing(CROWD_BANNER.format(tid))}
+        return {k: v for k, v in found.items() if v}
 
     def photo_path(self, pid: int) -> str | None:
         return self._existing(PHOTO.format(pid))

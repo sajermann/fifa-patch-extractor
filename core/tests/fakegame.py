@@ -407,12 +407,12 @@ def _tables():
             'teamballs': [{'ballid': GAME_BALL, 'powid': -1, 'isavailableinstore': 1}]}
 
 
-def number_font_rx3(color):
-    """kitnumbers file: ten digit textures painted in `color` (raw BGRA, 8x8)."""
+def number_font_rx3(color, count=10):
+    """kitnumbers file: ten digit textures painted in `color` (raw BGRA, 8x8); `count` textures (a crowd flag file: 4)."""
     def texture():
         raw = Image.new('RGBA', (8, 8), color + (255,)).tobytes('raw', 'BGRA')
         return struct.pack('<IBBBBHHHH', 0, 0, 7, 0, 0, 8, 8, 0, 1) + struct.pack('<IIII', 0, 0, len(raw), 0) + raw
-    sections = [(TEXTURE_SECTION, texture()) for _ in range(10)]
+    sections = [(TEXTURE_SECTION, texture()) for _ in range(count)]
     off = 16 + 16 * len(sections)
     table, body = b'', b''
     for kind, blob in sections:
@@ -425,7 +425,9 @@ def _fonts():
     """Name font of the kits (not a real font file) and the number files of their two palette colors."""
     return {'data/sceneassets/jerseyfonts/font_2.ttf': b'not a real font',
             'data/sceneassets/kitnumbers/kitnumbers_1_1.rx3': number_font_rx3((250, 250, 250)),
-            'data/sceneassets/kitnumbers/kitnumbers_1_2.rx3': chunkzip(number_font_rx3((10, 10, 10)))}
+            'data/sceneassets/kitnumbers/kitnumbers_1_2.rx3': chunkzip(number_font_rx3((10, 10, 10))),
+            # the team's crowd: 4 big flags, no banner of its own
+            f'data/sceneassets/flag/flag_{TEAM}.rx3': number_font_rx3((200, 10, 20), count=4)}
 
 
 def write_big(path, files):

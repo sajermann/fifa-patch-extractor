@@ -537,6 +537,7 @@ def team_detail(tid: int):
         'crest_where': src.files.where(src.crest_path(tid)) if src.crest_path(tid) else None,
         'crest_no_background': bool(picked and picked['crest_no_background']),
         'kits': kits,
+        'crowd': _crowd_info(src, tid),
         'roster': roster,
         'captain': player_ref(row.get('captainid')),
         'takers': {k: player_ref(row.get(col)) for k, col in fifa14.TAKERS.items()},
@@ -782,6 +783,47 @@ def stadium_image(sid: int, variant: int, size: Optional[int] = None):
         img = images.apt_picture(data)
         return images.png(images.thumbnail(img, s) if s else img)
     return _png(('stadium', sid, variant, s), make)
+
+
+def _crowd_textures(src, tid: int, key: str) -> list:
+    path = src.crowd_paths(tid).get(key)
+    data = src.files.read(path) if path else None
+    if data is None:
+        return []
+    try:
+        return images.crowd_textures(data)
+    except images.UNREADABLE:
+        return []
+
+
+def _crowd_info(src, tid: int) -> dict:
+    """The team's crowd files: how many flag pictures and whether it has a banner (and where each file is)."""
+    paths = src.crowd_paths(tid)
+    return {'flags': len(_crowd_textures(src, tid, 'flags')),
+            'banner': bool(_crowd_textures(src, tid, 'banner')),
+            'flags_where': src.files.where(paths['flags']) if 'flags' in paths else None,
+            'banner_where': src.files.where(paths['banner']) if 'banner' in paths else None,
+            'flags_path': paths.get('flags'), 'banner_path': paths.get('banner')}
+
+
+@app.get('/api/image/crowd/{tid}/{part}')
+def crowd_image(tid: int, part: str, size: Optional[int] = None):
+    """One of the team's crowd pictures: 'flag0'-'flag3' or 'banner'."""
+    src, _ = ready()
+    s = _size(size)
+    if part == 'banner':
+        key, index = 'banner', 0
+    elif part.startswith('flag') and part[4:].isdigit():
+        key, index = 'flags', int(part[4:])
+    else:
+        raise ApiError(404, 'not_found')
+
+    def make():
+        pics = _crowd_textures(src, tid, key)
+        if index >= len(pics):
+            return None
+        return images.png(images.thumbnail(pics[index], s) if s else pics[index])
+    return _png(('crowd', tid, part, s), make)
 
 
 @app.get('/api/image/kit/{tid}/{kit_type}/{part}')

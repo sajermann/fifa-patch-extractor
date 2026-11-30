@@ -45,6 +45,8 @@ def test_league_team_players(src):
     assert home['number_font']['ink_color'] == [250, 250, 250] and home['number_font']['file'] in pkg.files
     assert home['shorts_number_font']['ink_color'] == [10, 10, 10]  # read through its chunkzip container
     assert home['name_font']['file'] == 'game/data/sceneassets/jerseyfonts/font_2.ttf'
+    assert len(team['crowd']['flags']['images']) == 4 and 'banner' not in team['crowd']
+    assert all(name in pkg.files for name in team['crowd']['flags']['images'])
     assert team['raw']['teamstadiumlinks'] == [{'teamid': fakegame.TEAM, 'stadiumid': 3}]
     assert len(team['raw']['teamkits']) == 4  # every kit row, the classic one too
     players = {p['source_id']: p for p in m['players']}
@@ -411,6 +413,24 @@ def test_a_face_without_its_eyes_and_hair_takes_the_generic_ones_of_the_source(t
     assert not pkg.warnings  # the keeper has no real face: nothing of his goes
     # a whole face needs none
     assert package.build(src, Selection(players=[fakegame.KEEPER])).manifest['generic_parts'] ==         {'eyes': {}, 'hair': {}, 'hairlod': {}}
+
+
+def test_a_generic_head_takes_the_generic_eyes_and_hair_of_its_codes(tmp_path):
+    # a patch of the source may add its own codes (eyes 8, hair 123): the package brings their files
+    root = fakegame.build(str(tmp_path / 'game'))
+    assets = os.path.join(root, 'Game', 'data', 'sceneassets')
+    for name, data in {'heads/eyes_8_1_textures.rx3': b'patch eyes 8', 'hair/hair_123_1_0.rx3': b'patch hair 123',
+                       'hair/hair_123_1_textures.rx3': b'patch hair 123 textures'}.items():
+        os.makedirs(os.path.dirname(os.path.join(assets, name)), exist_ok=True)
+        with open(os.path.join(assets, name), 'wb') as f:
+            f.write(data)
+    src = Fifa14Source(root)
+    src.players[fakegame.KEEPER].update(eyecolorcode=8, hairtypecode=123)  # the keeper has no real face
+    pkg = package.build(src, Selection(players=[fakegame.KEEPER]))
+    parts = pkg.manifest['generic_parts']
+    assert pkg.files[parts['eyes']['8']['file']] == b'patch eyes 8'
+    assert {k: pkg.files[v] for k, v in parts['hair']['123']['files'].items()} == {
+        'hair': b'patch hair 123', 'hair_textures': b'patch hair 123 textures'}
 
 
 def test_a_face_with_its_hair_but_not_the_one_seen_from_afar_takes_only_the_generic_one_from_afar(tmp_path):

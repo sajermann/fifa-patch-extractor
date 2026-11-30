@@ -12,6 +12,7 @@ leagues/<id>/logo.png, banner.png  league pictures, decoded
 leagues/<id>/adboards/<stadium>_<variant>.png             advertising boards of the league, decoded
 teams/<id>/crest.png               crest, decoded (crest-no-background.png when asked)
 teams/<id>/kits/<type>/jersey.png  kit textures, decoded (shorts.png beside it)
+teams/<id>/crowd/flag_<n>.png      the crowd's big flags, decoded (n = 0-3); banner.png = the big banner of the stands
 teams/<id>/adboards/<tournament>_<stadium>_<variant>.png  advertising boards of the team, decoded
 players/<id>/photo.png             player photo, decoded
 nations/<id>/flag.png              flag, decoded
@@ -90,6 +91,7 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 | `adboard_tournament_id` | the tournament the patch's script gives the team (`assignTeamTournament` in `data/fifarna/lua/assignments/teams/team_<id>.lua`), or null. Its meaning is the patch's (a league id, an era…) |
 | `stadium_ids`, `stadium_custom_name` | stadiums of the team in the source (`teamstadiumlinks`) and the name it gives its stadium (`stadiumassignments`), or null |
 | `captain_id`, `takers` | ids as in the database (`penalty`, `free_kick`, `long_free_kick`, `left_corner`, `right_corner`); they may point to players that are not in the package |
+| `crowd` | `{flags?: {images: [4 zip paths], source_path, original?}, banner?: {image, source_path, original?}}` or null: the crowd's big flags (`flag_<id>.rx3`, one picture per flag) and the big banner of the stands (`banner_<id>.rx3`); only what the source game has |
 | `raw` | rows with this `teamid` (only the exported `teamplayerlinks`) + every `teamkits` row of the team |
 
 `ink_color` is the color the number font file really shows (some club fonts ignore the palette index).
@@ -113,10 +115,11 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 
 ### Generic parts
 
-`generic_parts`: the source game's generic eyes and hair that a real face without its own uses (the game shows the
-generic part of the player's `eyecolorcode` / `hairtypecode` in its place; a patch may change these files or add
-codes of its own). Only the codes of the exported players whose `face` lacks its eyes, its hair or its hair seen
-from afar (hair code 0 = no hair: none). Optional (packages made before it have none).
+`generic_parts`: the source game's generic eyes and hair that a player drawn from codes uses (the game shows the
+generic part of the player's `eyecolorcode` / `hairtypecode`; a patch may change these files or add codes of its
+own). The codes of the exported players without a `face` (a generic head) and of those whose `face` lacks its
+eyes, its hair or its hair seen from afar (hair code 0 = no hair: none). Optional (packages made before it have
+none; packages made before 28/11/2026 have only the codes of the faces that lack a part).
 
 | field | meaning |
 |---|---|

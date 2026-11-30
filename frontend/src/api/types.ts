@@ -318,6 +318,8 @@ export interface TeamDetail extends TeamRow {
   crest_where: string | null
   crest_no_background: boolean
   kits: KitInfo[]
+  /** the crowd's files of the team: how many big flags and whether it has its own banner */
+  crowd: CrowdInfo
   roster: RosterRow[]
   captain: Ref | null
   takers: Record<string, Ref | null>
@@ -517,4 +519,14 @@ export interface AccessoryPlaces {
   used: number
   slots: number
   others: number
+}
+
+/** The team's crowd files (data/sceneassets/flag/flag_<id>.rx3 and banner/banner_<id>.rx3). */
+export interface CrowdInfo {
+  flags: number
+  banner: boolean
+  flags_where: string | null
+  banner_where: string | null
+  flags_path: string | null
+  banner_path: string | null
 }

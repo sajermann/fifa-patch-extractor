@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/api/client'
 import type { KitInfo, RGB, RosterRow, StadiumInfo, TeamDetail } from '@/api/types'
 import { Badge, BasketCheck, Facts, FillScroll, OverallBadge, RawTable, Section } from '@/components/common/detail'
-import { AdboardFiles, ColorDot, Crest, EquipmentImage, KitImage, LeagueImage, Photo } from '@/components/common/pictures'
+import { AdboardFiles, ColorDot, Crest, CrowdImage, EquipmentImage, KitImage, LeagueImage, Photo } from '@/components/common/pictures'
 import { LanguageNames } from '@/components/common/names'
 import { FormationPitch } from '@/components/common/FormationPitch'
 import { Preview3D } from '@/components/common/Preview3D'
@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils'
 import { useBasketOp, useToken } from '@/state/queries'
 import { BackButton, usePageLabel } from '@/lib/back'
 
-const TABS = ['data', 'crest', 'kits', 'leagues', 'roster', 'stadium', 'other', 'raw'] as const
+const TABS = ['data', 'crest', 'kits', 'crowd', 'leagues', 'roster', 'stadium', 'other', 'raw'] as const
 // the name columns in the FIFA 14 Studio's order
 const NAME_COLUMNS = ['full', 'abbr15', 'abbr10', 'abbr7', 'abbr3', 'commentary']
 
@@ -89,6 +89,7 @@ export function TeamPage() {
           <TabsTrigger value="data">{t('tab.data')}</TabsTrigger>
           <TabsTrigger value="crest">{t('tab.crestColors')}</TabsTrigger>
           <TabsTrigger value="kits">{t('tab.kits', { count: data.kits.length })}</TabsTrigger>
+          <TabsTrigger value="crowd">{t('tab.crowd')}</TabsTrigger>
           <TabsTrigger value="leagues">{t('section.leaguesCount', { count: data.league_rows.length })}</TabsTrigger>
           <TabsTrigger value="roster">{t('tab.roster', { count: data.roster.length })}</TabsTrigger>
           <TabsTrigger value="stadium">{t('tab.stadium')}</TabsTrigger>
@@ -103,6 +104,9 @@ export function TeamPage() {
         </TabsContent>
         <TabsContent value="kits">
           <Kits data={data} />
+        </TabsContent>
+        <TabsContent value="crowd">
+          <CrowdTab data={data} />
         </TabsContent>
         <TabsContent value="leagues">
           <LeaguesTab data={data} />
@@ -179,6 +183,44 @@ function DataTab({ data }: { data: TeamDetail }) {
 
 /** The crest (as the game has it and without its background) and the team's colors, like the Studio's Crest and
  * colors tab. */
+/** The team's crowd as the game has it: the 4 big flags (the crest on stripes of its colors) and the big banner of the
+ * stands. A team without flags shows them checkered in the game; without a banner it shows the game's generic one. */
+function CrowdTab({ data }: { data: TeamDetail }) {
+  const { t } = useI18n()
+  const c = data.crowd
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Section title={t('crowd.flags')} description={t('crowd.flagsHint')}>
+        {c.flags > 0 ? (
+          <div className="grid grid-cols-2 gap-4">
+            {Array.from({ length: c.flags }, (_, i) => (
+              <div key={i} className="space-y-2">
+                <p className="text-sm font-medium">{t('crowd.flagN', { n: i + 1 })}</p>
+                <CrowdImage team={data.id} part={`flag${i}`} size={256} className="aspect-square w-full rounded-lg border bg-muted/40 object-contain" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('crowd.noFlags')}</p>
+        )}
+        <div className="mt-4">
+          <Facts items={[[t('crowd.readFrom'), c.flags_where ? `${c.flags_path} (${c.flags_where})` : '—']]} />
+        </div>
+      </Section>
+      <Section title={t('crowd.banner')} description={t('crowd.bannerHint')}>
+        {c.banner ? (
+          <CrowdImage team={data.id} part="banner" size={1024} className="aspect-[2/1] w-full rounded border bg-muted/40 object-contain" />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('crowd.noBanner')}</p>
+        )}
+        <div className="mt-4">
+          <Facts items={[[t('crowd.readFrom'), c.banner_where ? `${c.banner_path} (${c.banner_where})` : '—']]} />
+        </div>
+      </Section>
+    </div>
+  )
+}
+
 function CrestTab({ data }: { data: TeamDetail }) {
   const { t } = useI18n()
   const op = useBasketOp()

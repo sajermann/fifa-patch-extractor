@@ -253,6 +253,18 @@ export function AdboardFiles({ names }: { names: string[] }) {
   );
 }
 
+/** A picture of the team's crowd: 'flag0'-'flag3' (the big flags) or 'banner' (the big banner of the stands). */
+export function CrowdImage({ team, part, size, className }: { team: number; part: string; size?: number; className?: string }) {
+  return (
+    <GameImage
+      url={`/api/image/crowd/${team}/${part}${size ? `?size=${size}` : ""}`}
+      alt=""
+      className={className}
+      fallback={<ImageOff className="size-1/3" />}
+    />
+  );
+}
+
 export function KitImage({
   team,
   type,
