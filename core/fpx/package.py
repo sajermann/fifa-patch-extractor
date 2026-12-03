@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from . import equipment as gear_files, fifa14, images, kitfonts, rx3
+from . import equipment as gear_files, fifa14, images, kitfonts, kitprint, rx3
 
 FORMAT = 'fifa-patch-package'
 FORMAT_VERSION = 1
@@ -424,15 +424,19 @@ class _Builder:
         for part, img in textures.items():
             self.files[f'{base}/{part}.png'] = images.png(img)
         try:
-            positions = rx3.positions(rx3.unpack(data))
+            unpacked = rx3.unpack(data)
+            positions, crest = rx3.positions(unpacked), kitprint.drawn_crest(unpacked)
         except images.UNREADABLE:
-            positions = None
+            positions = crest = None
+        if crest is not None:
+            self.files[f'{base}/crest.png'] = images.png(crest)
         out = {
             'type': kit_type,
             'role': fifa14.KIT_ROLES.get(kit_type),
             'jersey': f'{base}/jersey.png',
             'shorts': f'{base}/shorts.png',
             'source_path': path,
+            'crest': f'{base}/crest.png' if crest is not None else None,
             'print_positions': positions,
         }
         if self.opt.include_originals:

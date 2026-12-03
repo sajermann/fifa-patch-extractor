@@ -450,3 +450,16 @@ def test_a_face_with_its_hair_but_not_the_one_seen_from_afar_takes_only_the_gene
     src.players[fakegame.STAR]['hairtypecode'] = 0
     parts = package.build(src, Selection(players=[fakegame.STAR])).manifest['generic_parts']
     assert parts['hair'] == {} and parts['hairlod'] == {}
+
+
+def test_kit_crest_is_exported_only_when_the_game_draws_it(src, monkeypatch):
+    """crest_cm with a picture = the game draws it; transparent (or missing) = painted on the jersey and shorts."""
+    def home_kit(picture):
+        monkeypatch.setattr(package.kitprint, 'crest', lambda d: picture)
+        pkg = package.build(src, Selection(leagues=[], teams={fakegame.TEAM: TeamPick([], True)}), Options())
+        return pkg.manifest['teams'][0]['kits'][0], pkg.files
+    kit, files = home_kit(Image.new('RGBA', (16, 16), (200, 0, 0, 255)))
+    assert Image.open(io.BytesIO(files[kit['crest']])).convert('RGBA').getpixel((3, 3)) == (200, 0, 0, 255)
+    for picture in (Image.new('RGBA', (16, 16), (200, 0, 0, 0)), None):
+        kit, files = home_kit(picture)
+        assert kit['crest'] is None and not any(n.endswith('kits/0/crest.png') for n in files)

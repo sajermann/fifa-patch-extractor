@@ -71,6 +71,13 @@ def crest(d: bytes) -> Image.Image | None:
         return None
 
 
+def drawn_crest(d: bytes) -> Image.Image | None:
+    """The crest the game draws over the kit, or None when crest_cm is missing or fully transparent: the jersey and
+    shorts pictures already have the crest painted in (kits come both ways, no database field tells which)."""
+    picture = crest(d)
+    return picture if picture is not None and picture.getchannel('A').getextrema()[1] > 0 else None
+
+
 @lru_cache(maxsize=32)
 def digits(files, font: int, color: int):
     """The 10 digit images (RGBA) of a number font and palette color, or None when the game has no such file."""
