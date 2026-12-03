@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from . import equipment as gear_files, fifa14, images, kitfonts, kitprint, rx3
+from . import equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, rx3
 
 FORMAT = 'fifa-patch-package'
 FORMAT_VERSION = 1
@@ -442,32 +442,30 @@ class _Builder:
         if self.opt.include_originals:
             out['original'] = self._original(path, data)
         if row:
-            number_font, number_color = row.get('numberfonttype'), row.get('numbercolor')
-            shorts_font, shorts_color = row.get('shortsnumberfonttype'), row.get('shortsnumbercolor')
-            number_file = self._font(self.src.number_font_path(number_font, number_color), f'{what} number font')
-            shorts_file = self._font(self.src.number_font_path(shorts_font, shorts_color), f'{what} shorts font')
+            look = kitlook.look(self.src, tid, kit_type, row)
+
+            def numbers(key, what_font):
+                file = self._font(look[f'{key}_path'], f'{what} {what_font}')
+                ink = kitfonts.ink_color(self.files[file['file']]) if file else None
+                return {'id': look.get(f'{key}_font'), 'color': look.get(f'{key}_color'), **(file or {}),
+                        **({'ink_color': ink} if ink else {})}
             out.update({
                 'colors': {k: v for k, v in {
                     'primary': _rgb(row, 'teamcolorprimr', 'teamcolorprimg', 'teamcolorprimb'),
                     'secondary': _rgb(row, 'teamcolorsecr', 'teamcolorsecg', 'teamcolorsecb'),
                     'tertiary': _rgb(row, 'teamcolortertr', 'teamcolortertg', 'teamcolortertb'),
                 }.items() if v},
-                'name_color': _rgb(row, 'jerseynamecolorr', 'jerseynamecolorg', 'jerseynamecolorb'),
-                'name_font': {'id': row.get('jerseynamefonttype'),
-                              **(self._font(self.src.name_font_path(row.get('jerseynamefonttype')),
-                                            f'{what} name font', family=True) or {})},
-                'name_layout': row.get('jerseynamelayouttype'),
+                'name_color': look.get('name_color'),
+                'name_font': {'id': look.get('name_font'),
+                              **(self._font(look['name_path'], f'{what} name font', family=True) or {})},
+                'name_layout': look.get('name_layout'),
                 'name_case': row.get('jerseybacknamefontcase'),
                 'back_name_placement': row.get('jerseybacknameplacementcode'),
-                'number_font': {'id': number_font, 'color': number_color, **(number_file or {}),
-                                **({'ink_color': ink} if number_file and (ink := kitfonts.ink_color(
-                                    self.files[number_file['file']])) else {})},
+                'number_font': numbers('number', 'number font'),
                 'front_number_placement': row.get('jerseyfrontnumberplacementcode'),
-                'shorts_number_font': {'id': shorts_font, 'color': shorts_color, **(shorts_file or {}),
-                                       **({'ink_color': ink} if shorts_file and (ink := kitfonts.ink_color(
-                                           self.files[shorts_file['file']])) else {})},
+                'shorts_number_font': numbers('shorts_number', 'shorts font'),
                 'shorts_number_placement': row.get('shortsnumberplacementcode'),
-                'collar': row.get('jerseycollargeometrytype'),
+                'collar': look.get('collar'),
             })
         return out
 

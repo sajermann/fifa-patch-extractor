@@ -498,6 +498,17 @@ function YesNo({ on }: { on: boolean }) {
   )
 }
 
+/** Digits the game does not find in a number file: it shows the kit without them (so does the preview). */
+function MissingDigits({ label, digits }: { label: string; digits: number[] }) {
+  const { t } = useI18n()
+  if (!digits.length) return null
+  return (
+    <p className="text-xs text-destructive">
+      {label}: {digits.length === 10 ? t('kit.missingAll') : t('kit.missingSome', { digits: digits.join(', ') })}
+    </p>
+  )
+}
+
 /** The kit's name and number values with their meaning (as the FIFA 14 Studio names them), in two columns. */
 function KitFacts({ kit: k }: { kit: KitInfo }) {
   const { t } = useI18n()
@@ -527,14 +538,18 @@ function KitFacts({ kit: k }: { kit: KitInfo }) {
     [t('kit.shortsNumberColor'), color(k.shorts_number_rgb, f.shortsnumbercolor)],
   ]
   return (
-    <dl className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
-      {items.map(([label, value]) => (
-        <div key={label} className="flex items-center justify-between gap-3">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 text-right break-words">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="space-y-2">
+      <dl className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
+        {items.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 text-right break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <MissingDigits label={t('kit.numberFont')} digits={k.number_missing} />
+      {!!f.shortsnumberplacementcode && <MissingDigits label={t('kit.shortsNumberFont')} digits={k.shorts_number_missing} />}
+    </div>
   )
 }
 

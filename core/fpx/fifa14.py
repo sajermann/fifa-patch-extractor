@@ -574,12 +574,6 @@ class Fifa14Source:
                 out.setdefault(int(m.group(1)), []).append(path)
         return out
 
-    def name_font_path(self, font) -> str | None:
-        return self._existing(NAME_FONT.format(font)) if font is not None else None
-
-    def number_font_path(self, font, color) -> str | None:
-        return self._existing(NUMBER_FONT.format(font, color)) if font is not None and color is not None else None
-
     @cached_property
     def _face_files(self) -> dict[int, dict[str, str]]:
         """{player id: {game path: kind}} of every head, bump, eyes, face, hair and hair LOD file."""

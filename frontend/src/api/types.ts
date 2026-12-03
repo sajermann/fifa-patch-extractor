@@ -280,6 +280,9 @@ export interface KitInfo {
   name_font_name: string | null
   number_rgb: RGB | null
   shorts_number_rgb: RGB | null
+  /** The digits the game does not find in the number files (their textures have wrong names). */
+  number_missing: number[]
+  shorts_number_missing: number[]
 }
 
 export interface RosterRow extends PlayerRow {

@@ -17,8 +17,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import rx3
-from .fifa14 import NAME_FONT, NUMBER_FONT
+from . import kitfonts, rx3
 
 # name and numbers of a kit: teamkits columns (the keys `decal` reads)
 PRINT = {
@@ -79,22 +78,15 @@ def drawn_crest(d: bytes) -> Image.Image | None:
 
 
 @lru_cache(maxsize=32)
-def digits(files, font: int, color: int):
-    """The 10 digit images (RGBA) of a number font and palette color, or None when the game has no such file."""
-    data = files.read(NUMBER_FONT.format(font, color))
-    if data is None:
-        return None
-    try:
-        d = rx3.unpack(data)
-        found = rx3.textures(d)[:10]
-        return [rx3.to_image(d, t).convert('RGBA') for t in found] if len(found) == 10 else None
-    except (KeyError, IndexError, OSError, ValueError):
-        return None
+def digits(files, path: str | None):
+    """The digit images of a number file (kitfonts.digits), or None when the game has no such file."""
+    data = files.read(path) if path else None
+    return kitfonts.digits(data) if data is not None else None
 
 
 @lru_cache(maxsize=16)
-def font_bytes(files, font: int) -> bytes | None:
-    return files.read(NAME_FONT.format(font))
+def font_bytes(files, path: str | None) -> bytes | None:
+    return files.read(path) if path else None
 
 
 def _box(rect, size):
@@ -135,7 +127,8 @@ def draw_number(img, rect, number, glyphs):
     layer = Image.new('RGBA', (CELL * 2, CELL), (0, 0, 0, 0))
     x = (2 - len(text)) * CELL // 2
     for ch in text:
-        layer.alpha_composite(glyphs[int(ch)].resize((CELL, CELL), Image.LANCZOS), (x, 0))
+        if glyphs[int(ch)] is not None:  # the game shows nothing in the place of a digit it does not find
+            layer.alpha_composite(glyphs[int(ch)].resize((CELL, CELL), Image.LANCZOS), (x, 0))
         x += CELL
     _paste(img, layer, box, flip_x, flip_y)
 
@@ -214,7 +207,7 @@ def decal(files, kit: bytes | None, part: str, size: tuple[int, int], values: di
           crest_picture: Image.Image | None = None) -> Image.Image:
     """Transparent RGBA picture with the same UVs as the kit's jersey ('jersey') or shorts ('shorts') texture, with
     what the game draws over it: the crest, the name and the numbers. kit = the kit file (its position table and
-    crest_cm; None = nothing to place); values = the kit's name and numbers (teamkits.PRINT keys); crest_picture
+    crest_cm; None = nothing to place); values = the kit's name and numbers (kitlook.look); crest_picture
     replaces the file's crest_cm (None = the file's)."""
     img = Image.new('RGBA', size, (0, 0, 0, 0))
     if kit is None:
@@ -227,14 +220,13 @@ def decal(files, kit: bytes | None, part: str, size: tuple[int, int], values: di
     if part == 'jersey':
         if picture is not None and 'team' in where:
             draw_crest(img, where['team'], picture)
-        glyphs = digits(files, int(values.get('number_font', 0)), int(values.get('number_color', 0))) \
-            if number is not None else None
+        glyphs = digits(files, values.get('number_path')) if number is not None else None
         if glyphs:
             draw_number(img, where['numberback'], number, glyphs)
             if values.get('front_number'):
                 draw_number(img, where['numberfront'], number, glyphs)
         if name and values.get('show_name', True):
-            data = font_bytes(files, int(values.get('name_font', 0)))
+            data = font_bytes(files, values.get('name_path'))
             if data:
                 arc = (where['name_arccenter'], where['name_arctangent']) if values.get('name_layout') == 1 else None
                 try:
@@ -246,7 +238,7 @@ def decal(files, kit: bytes | None, part: str, size: tuple[int, int], values: di
         if picture is not None and 'shorts_team' in where:
             draw_crest(img, where['shorts_team'], picture)
         if values.get('shorts_number') and number is not None:
-            glyphs = digits(files, int(values.get('shorts_number_font', 0)), int(values.get('shorts_number_color', 0)))
+            glyphs = digits(files, values.get('shorts_number_path'))
             if glyphs:
                 draw_number(img, where['number'], number, glyphs)
     return img

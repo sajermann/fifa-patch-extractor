@@ -344,6 +344,8 @@ export const en: Record<MessageKey, string> = {
   'kit.frontNumberPlacement': 'Front number',
   'kit.shortsNumberFont': 'Shorts number font',
   'kit.shortsNumberColor': 'Shorts number color',
+  'kit.missingAll': 'the game does not find the numbers in this file (its pictures have wrong internal names), so they do not show right on the pitch. That is why the preview does not show them either.',
+  'kit.missingSome': 'the game does not find these numbers in the file (wrong internal picture name): {digits}. That is why the preview does not show them either.',
   'kit.shortsNumberPlacement': 'Shorts number',
   'takers.title': 'Captain and set-piece takers',
   'takers.captainRole': 'Captain',

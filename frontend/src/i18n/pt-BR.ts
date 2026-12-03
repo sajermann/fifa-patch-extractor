@@ -342,6 +342,8 @@ export const ptBR = {
   'kit.frontNumberPlacement': 'Número na frente',
   'kit.shortsNumberFont': 'Fonte do número do calção',
   'kit.shortsNumberColor': 'Cor do número do calção',
+  'kit.missingAll': 'o jogo não acha os números deste arquivo (os nomes internos das imagens estão errados), então eles não aparecem direito em campo. Por isso a prévia também não mostra.',
+  'kit.missingSome': 'o jogo não acha estes números no arquivo (o nome interno da imagem está errado): {digits}. Por isso a prévia também não mostra.',
   'kit.shortsNumberPlacement': 'Número no calção',
   'takers.title': 'Capitão e cobradores',
   'takers.captainRole': 'Capitão',

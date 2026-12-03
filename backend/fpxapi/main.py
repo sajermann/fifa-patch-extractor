@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from . import settings  # noqa: I001 - first: it puts the core folder on the path
 
-from fpx import (equipment, fifa14, images, kitfonts, kitprint, package, preview, rx3, stadium3d,  # noqa: E402
+from fpx import (equipment, fifa14, images, kitfonts, kitlook, kitprint, package, preview, rx3, stadium3d,  # noqa: E402
                  workers)
 
 from . import dialogs, tree, views  # noqa: E402
@@ -471,18 +471,28 @@ def league_detail(lid: int):
 KIT_FIELDS = ('jerseycollargeometrytype', 'jerseynamefonttype', 'jerseynamelayouttype', 'jerseybacknamefontcase',
               'jerseybacknameplacementcode', 'numberfonttype', 'numbercolor', 'jerseyfrontnumberplacementcode',
               'shortsnumberfonttype', 'shortsnumbercolor', 'shortsnumberplacementcode')
+# the fields a patch's script may change: what the game shows goes (fpx.kitlook)
+LOOK_FIELDS = {'jerseycollargeometrytype': 'collar', 'jerseynamefonttype': 'name_font',
+               'jerseynamelayouttype': 'name_layout', 'numberfonttype': 'number_font', 'numbercolor': 'number_color',
+               'shortsnumberfonttype': 'shorts_number_font', 'shortsnumbercolor': 'shorts_number_color'}
 
 
-def _font_name(src, font) -> str | None:
-    """The family name of a name font (jerseyfonts/font_<n>.ttf), as the FIFA 14 Studio lists it."""
-    data = src.files.read(fifa14.NAME_FONT.format(font)) if isinstance(font, int) else None
+def _font_name(src, path) -> str | None:
+    """The family name of a name font file, as the FIFA 14 Studio lists it."""
+    data = src.files.read(path) if path else None
     return kitfonts.family_name(data) if data else None
 
 
-def _number_ink(src, color) -> list[int] | None:
-    """The color a number color code shows (its digits in kitnumbers_1_<color>, as the FIFA 14 Studio reads it)."""
-    data = src.files.read(fifa14.NUMBER_FONT.format(1, color)) if isinstance(color, int) else None
+def _number_ink(src, path) -> list[int] | None:
+    """The color the digits of a number file show."""
+    data = src.files.read(path) if path else None
     return kitfonts.ink_color(data) if data else None
+
+
+def _number_missing(src, path) -> list[int]:
+    """The digits the game does not find in a number file."""
+    data = src.files.read(path) if path else None
+    return kitfonts.missing_digits(data) if data else []
 
 
 @app.get('/api/teams/{tid}')
@@ -495,15 +505,17 @@ def team_detail(tid: int):
     kits = []
     for kit_type, path in src.kit_paths(tid).items():
         krow = kit_rows.get(kit_type) or {}
+        look = kitlook.look(src, tid, kit_type, krow)  # the name and numbers the game shows (a patch's script counts)
         kits.append({'type': kit_type, 'role': fifa14.KIT_ROLES.get(kit_type), 'source_path': path,
                      'where': src.files.where(path),
-                     'name_color': [krow.get('jerseynamecolorr'), krow.get('jerseynamecolorg'),
-                                    krow.get('jerseynamecolorb')] if krow else None,
-                     'fields': {k: krow.get(k) for k in KIT_FIELDS if k in krow},
+                     'name_color': look.get('name_color'),
+                     'fields': {k: look.get(LOOK_FIELDS.get(k), krow.get(k)) for k in KIT_FIELDS if k in krow},
                      # what the numbers mean on screen: the name font's family name and the color the digits show
-                     'name_font_name': _font_name(src, krow.get('jerseynamefonttype')),
-                     'number_rgb': _number_ink(src, krow.get('numbercolor')),
-                     'shorts_number_rgb': _number_ink(src, krow.get('shortsnumbercolor'))})
+                     'name_font_name': _font_name(src, look.get('name_path')),
+                     'number_rgb': _number_ink(src, look.get('number_path')),
+                     'shorts_number_rgb': _number_ink(src, look.get('shorts_number_path')),
+                     'number_missing': _number_missing(src, look.get('number_path')),
+                     'shorts_number_missing': _number_missing(src, look.get('shorts_number_path'))})
     picked = basket.data['teams'].get(str(tid))
     picked_players = set(picked['players']) if picked else set()
     inside = basket.player_ids()
@@ -898,7 +910,7 @@ def preview_kit_print(tid: int, kind: int, part: str = 'jersey', number: Optiona
     if part not in images.KIT_TEXTURES:
         raise ApiError(404, 'not_found')
     path = src.kit_paths(tid).get(kind)
-    values = kitprint.print_of(src.current_kits(tid).get(kind) or {})
+    values = kitlook.look(src, tid, kind)
     size = (1024, 1024) if part == 'jersey' else (1024, 512)
 
     def make():

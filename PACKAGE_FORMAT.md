@@ -94,6 +94,13 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 | `crowd` | `{flags?: {images: [4 zip paths], source_path, original?}, banner?: {image, source_path, original?}}` or null: the crowd's big flags (`flag_<id>.rx3`, one picture per flag) and the big banner of the stands (`banner_<id>.rx3`); only what the source game has |
 | `raw` | rows with this `teamid` (only the exported `teamplayerlinks`) + every `teamkits` row of the team |
 
+The fonts, colors, `name_layout` and `collar` of a kit are the ones its source game **shows**. In the clean game that
+is the kit's `teamkits` row. A patch may bring scripts that change them per team and kit (`assignKitDetails` in
+`data/fifarna/lua/assignments/teams/team_<id>.lua`) and font files named after a team, a kit or a tournament
+(`specifickitnumbers_<team>_<part>_<tournament>_<kit>.rx3`, `specificfont_<team>_<part>_<tournament>_<kit>.ttf`), which
+the game uses before the font of the row. So `file` / `source_path` say which file draws it; `id` and `color` are only
+the font and color numbers asked for, and two kits with the same `id` and `color` may have different files. Packages
+made before 03/12/2026 have only what the row says (`raw.teamkits` always has the rows as stored).
 `ink_color` is the color the number font file really shows (some club fonts ignore the palette index).
 
 ### Player
