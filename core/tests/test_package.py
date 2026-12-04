@@ -169,6 +169,7 @@ def test_team_stadium(src):
     assert stadium['conditions'] == [{'time_of_day': 1, 'rain': True, 'snow': True},  # unused slots (5) left out
                                      {'time_of_day': 3, 'rain': True, 'snow': False}]
     assert stadium['raw']['stadiums'][0]['name'] == 'Test Ground'
+    assert stadium['lighting'] is None  # the fake game has no rendering settings
     assert pkg.manifest['includes_stadiums'] is True and pkg.warnings == []
 
     without = package.build(src, Selection(teams={fakegame.TEAM: TeamPick([fakegame.STAR])}),
@@ -180,6 +181,37 @@ def test_team_stadium(src):
     stadium, = alone.manifest['stadiums']  # picked on its own: goes even with the team stadiums off
     assert stadium['source_id'] == fakegame.STADIUM and alone.manifest['teams'] == []
     assert {n['source_id'] for n in alone.manifest['nations']} == {54}  # its country
+
+
+def test_stadium_lighting(tmp_path):
+    """The stadium's light and sky: the game's record, with the patch file's over it."""
+    import struct
+
+    from fpx import rendercdb
+
+    def text(s):
+        return bytes([len(s)]) + s.encode()
+
+    def cdb(*records):
+        out = b'CDB!' + struct.pack('>IH', 1, 9999)  # the patches' count is wrong: the records are read to the end
+        for key, sky, light in records:
+            out += text(key) + struct.pack('>H', 2) + text('env_dry') + b'f' + struct.pack('>H4f', 4, *sky)
+            out += text('weather_dry') + b's' + struct.pack('>H', 1) + text(light)
+        return out
+    key = f'stadiumdb/stad_{fakegame.STADIUM}_'
+    game = fakegame.build(str(tmp_path / 'game'))
+    for path, data in ((rendercdb.BASE, cdb((key + '1', (0, 1, 2, 1), 'day'), (key + '3', (0, 3, 1, 3), 'old'))),
+                       (rendercdb.PATCH, cdb((key + '3', (0, 3, 105, 3), 'night')))):
+        with open(os.path.join(game, 'Game', *path.split('/')), 'wb') as f:
+            f.write(data)
+    pkg = package.build(Fifa14Source(game), Selection(stadiums=[fakegame.STADIUM]), Options())
+    stadium, = pkg.manifest['stadiums']
+    assert json.loads(pkg.files[stadium['lighting']]) == {'1': {'env_dry': [0, 1, 2, 1], 'weather_dry': ['day']},
+                                                          '3': {'env_dry': [0, 3, 105, 3], 'weather_dry': ['night']}}
+    assert rendercdb.records(b'CDB!' + bytes([0, 0, 0, 1, 0, 0, 0, 0])) == []  # the clean game's empty patch file
+    for bad in (b'', cdb((key + '1', (0, 1, 2, 1), 'day'))[:-2]):
+        with pytest.raises(rendercdb.RenderCdbError):
+            rendercdb.records(bad)
 
 
 def test_stadium_3d(src):

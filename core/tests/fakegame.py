@@ -546,4 +546,7 @@ STADIUM_FILES.update({
         {'wall': (200, 0, 0), 'lm_0': (128, 128, 128), 'sky_tex': (0, 0, 255)}),
     f'data/sceneassets/stadium/specificstadium_{STADIUM}_1_0_{TEAM}.rx3': b'fake home dressing',
     f'data/sceneassets/crowdplacement/crowd_{STADIUM}_1.dat': b'fake crowd',
+    f'data/sceneassets/fx/glares_{STADIUM}_3.lnx': b'fake glares',
+    f'data/sceneassets/fx/glares_{STADIUM}_3.rx3': b'fake glares textures',
+    f'data/sceneassets/volumefx/volumefx_{STADIUM}_3.rx3': b'fake light beams',
 })

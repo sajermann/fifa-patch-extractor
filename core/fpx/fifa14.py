@@ -8,7 +8,7 @@ import re
 import threading
 from functools import cached_property
 
-from . import t3db
+from . import chunk, rendercdb, t3db
 from .gamefs import DATABASE, GameFiles
 
 GAME = 'fifa14'
@@ -66,11 +66,14 @@ FLAG_FOLDERS = re.compile(r'data/ui/imgassets/flags(\d+)x(\d+)/')
 FLAG_FILES = ('data/ui/artassets/cardflags/{}.big', 'data/ui/artassets/countryflags/f_{}.big',
               'data/ui/artassets/miniflags/flag_{}.big')
 # stadium files: the 3D scene (model, textures by time of day, the variants some patches add per home team), where
-# the crowd sits, and the pictures of the menus (Apt archives with one texture; 0, 1, 3, 4 = the picture's variant)
+# the crowd sits, the lights' effects, and the pictures of the menus (Apt archives with one texture; 0, 1, 3, 4 = the picture's variant)
 STADIUM_FOLDER = 'data/sceneassets/stadium/'
 STADIUM_SCENE = re.compile(r'data/sceneassets/stadium/(?:specific)?stadium_(\d+)[._][^/]*$')
 CROWD_FOLDER = 'data/sceneassets/crowdplacement/'
 STADIUM_CROWD = re.compile(r'data/sceneassets/crowdplacement/crowd_(\d+)_[^/]*$')
+# the glares of the floodlights and the light beams (only some stadiums have the last)
+STADIUM_LIGHTS = {'data/sceneassets/fx/': re.compile(r'data/sceneassets/fx/glares_(\d+)_\d+\.(?:lnx|rx3)$'),
+                  'data/sceneassets/volumefx/': re.compile(r'data/sceneassets/volumefx/volumefx_(\d+)_\d+\.rx3$')}
 STADIUM_PICTURE_FOLDERS = {'large': 'data/ui/artassets/stadiumsbig/', 'small': 'data/ui/artassets/stadium/'}
 STADIUM_PICTURES = {'large': re.compile(r'data/ui/artassets/stadiumsbig/st_(\d+)_(\d+)\.big$'),
                     'small': re.compile(r'data/ui/artassets/stadium/stadium_(\d+)_(\d+)\.big$')}
@@ -470,9 +473,28 @@ class Fifa14Source:
     @cached_property
     def _stadium_files(self) -> dict[int, list[str]]:
         out = self._by_stadium(STADIUM_FOLDER, STADIUM_SCENE)
-        for sid, paths in self._by_stadium(CROWD_FOLDER, STADIUM_CROWD).items():
-            out.setdefault(sid, []).extend(paths)
+        for folder, pattern in ((CROWD_FOLDER, STADIUM_CROWD), *STADIUM_LIGHTS.items()):
+            for sid, paths in self._by_stadium(folder, pattern).items():
+                out.setdefault(sid, []).extend(paths)
         return out
+
+    @cached_property
+    def _stadium_lighting(self) -> dict[int, dict[str, dict[str, list]]]:
+        out: dict[int, dict[str, dict[str, list]]] = {}
+        for path in (rendercdb.BASE, rendercdb.PATCH):  # the patch's records go over the game's
+            try:
+                found = rendercdb.records(self.files.read(path) or b'')
+            except (rendercdb.RenderCdbError, chunk.ChunkError):
+                continue  # a game without the file, or with a damaged one: no settings from it
+            for key, record in found:
+                m = rendercdb.STADIUM.match(key)
+                if m:
+                    out.setdefault(int(m.group(1)), {})[m.group(2)] = rendercdb.fields(record)
+        return out
+
+    def stadium_lighting(self, sid: int) -> dict[str, dict[str, list]]:
+        """{time of day: {field: values}} of the game's light and sky settings of the stadium ({} = it has none)."""
+        return self._stadium_lighting.get(sid, {})
 
     @cached_property
     def _stadium_pictures(self) -> dict[str, dict[int, dict[int, str]]]:

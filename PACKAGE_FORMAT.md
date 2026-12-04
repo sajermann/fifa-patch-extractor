@@ -17,6 +17,7 @@ teams/<id>/adboards/<tournament>_<stadium>_<variant>.png  advertising boards of 
 players/<id>/photo.png             player photo, decoded
 nations/<id>/flag.png              flag, decoded
 stadiums/<id>/picture-<n>.png      stadium picture of the menus, decoded (n = the game's picture variant)
+stadiums/<id>/lighting.json        light and sky settings of the stadium, by time of day
 adboards/<file name>.png           advertising board picked on its own, decoded
 balls/<id>/picture.png             the ball's picture of the match settings, decoded
 game/<game path>                   files as the game reads them (chunked containers already unpacked):
@@ -159,7 +160,8 @@ The stadiums of the exported teams (when the export asked for them; a stadium sh
 | `team_ids` | every team that plays there in the source |
 | `conditions[]` | `{time_of_day, rain, snow}`: the times of day the stadium offers (`1` = day, `3` = night) and, for each, whether rain and snow are allowed (both false = clear sky only). From `timeofday1..4` and `tod1weather..4` of the `stadiums` row (weather bit 1 = rain, bit 2 = snow; time `5` = unused slot, left out) |
 | `pictures[]` | `{variant, image, source_path, original?}`: the menu pictures, cut to the part the screen draws |
-| `files` | `{game path: zip path}` of the scene: model, textures, the variants some patches add per home team (`specificstadium_*`), crowd placement |
+| `files` | `{game path: zip path}` of the scene: model, textures, the variants some patches add per home team (`specificstadium_*`), crowd placement, the glares of the floodlights (`fx/glares_*`; the `.lnx` is a text that names its effect `glares_<id>_<n>`) and the light beams (`volumefx_*`, only some stadiums) |
+| `lighting` | zip path of the stadium's light and sky settings, or null when the source has none: `{time of day: {field: values}}` with the fields of the record `stadiumdb/stad_<id>_<time of day>` of `data/rendering.cdb` (or `data/rendering_patch.cdb`, which goes over it): `weather_<dry, overcast, rain, snow>` = the light set, `env_*` = groups of four numbers with the sky |
 | `raw` | rows with this `stadiumid` (`stadiums`, `teamstadiumlinks`, `audiostadium`; not fixtures or saves) |
 
 ### Adboard

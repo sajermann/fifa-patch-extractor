@@ -704,6 +704,10 @@ class _Builder:
             data = self._read(path, f'stadium {sid}')
             if data is not None:
                 files[path] = self._original(path, data)
+        lighting = self.src.stadium_lighting(sid)
+        if lighting:
+            lighting_file = f'stadiums/{sid}/lighting.json'
+            self.files[lighting_file] = json.dumps(lighting, indent=1, sort_keys=True).encode()
         return {
             'source_id': sid,
             'names': self.src.stadium_all_names(sid),
@@ -716,6 +720,7 @@ class _Builder:
             'conditions': self.src.stadium_conditions(sid),
             'pictures': pictures,
             'files': files,
+            'lighting': lighting_file if lighting else None,
             'raw': self.src.related_rows('stadiumid', sid, skip=STADIUM_RAW_SKIP),
         }
 
