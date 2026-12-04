@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { api } from '@/api/client'
 import { AppShell, RequireSource } from '@/components/layout/AppShell'
 import { I18nProvider, useI18n } from '@/i18n'
+import { flushNotifications, onNotificationsChanged } from '@/lib/notify'
 import { ThemeProvider } from '@/lib/theme'
 import { ExportPage } from '@/pages/ExportPage'
 import { LeaguePage } from '@/pages/LeaguePage'
@@ -14,6 +15,7 @@ import { NationPage } from '@/pages/NationPage'
 import { NationsPage } from '@/pages/NationsPage'
 import { PlayerPage } from '@/pages/PlayerPage'
 import { PlayersPage } from '@/pages/PlayersPage'
+import { NotificationsPage } from '@/pages/NotificationsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StadiumPage } from '@/pages/StadiumPage'
 import { AdboardsPage } from '@/pages/AdboardsPage'
@@ -40,6 +42,16 @@ function LanguageSync() {
   return null
 }
 
+/** The bell and the notifications page refresh whenever a toast reaches the backend; the ones queued while the
+ * backend was down are sent as soon as the app talks to it again. */
+function NotificationsSync() {
+  useEffect(() => {
+    void flushNotifications()
+    return onNotificationsChanged(() => void queryClient.invalidateQueries({ queryKey: ['notifications'] }))
+  }, [])
+  return null
+}
+
 function Home() {
   const source = useStatus().data?.source
   if (!source) return null
@@ -53,12 +65,14 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <LanguageSync />
+            <NotificationsSync />
             <BrowserRouter>
               <Routes>
                 <Route element={<AppShell />}>
                   <Route index element={<Home />} />
                   <Route path="source" element={<SourcePage />} />
                   <Route path="settings" element={<SettingsPage />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
                   <Route path="export" element={<ExportPage />} />
                   <Route element={<RequireSource />}>
                     <Route path="nations" element={<NationsPage />} />

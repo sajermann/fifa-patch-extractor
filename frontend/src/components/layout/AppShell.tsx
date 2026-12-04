@@ -6,6 +6,7 @@ import { APP_NAME, APP_VERSION, AUTHOR_GITHUB, AUTHOR_NAME, DONATE_URL, REPO_URL
 import { cn } from '@/lib/utils'
 import { useStatus } from '@/state/queries'
 import { LoadingBlock } from './LoadingBlock'
+import { NotificationBell } from './NotificationBell'
 import { TrailTracker } from '@/lib/back'
 import { AdjustDialog } from '@/components/common/selectionTree'
 
@@ -134,6 +135,7 @@ export function AppShell() {
               {t('header.basket', { boots: basket.boots ?? 0, gloves: basket.gloves ?? 0, balls: basket.balls ?? 0, adboards: basket.adboards ?? 0, stadiums: basket.stadiums, nations: basket.nations, leagues: basket.leagues, teams: basket.teams, players: basket.players })}
             </NavLink>
           )}
+          <NotificationBell />
         </header>
         <TrailTracker />
         <main key={pathname.split('/')[1]} className="min-h-0 flex-1 overflow-auto p-6">

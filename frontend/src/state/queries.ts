@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ListParams } from '@/api/client'
-import type { BasketCounts } from '@/api/types'
-import { toast } from 'sonner'
+import type { BasketCounts, NotificationQuery } from '@/api/types'
+import { toast } from '@/lib/notify'
 
 /** The backend status; polled while a game loads. */
 export function useStatus() {
@@ -49,3 +49,10 @@ export function useBasketOp() {
     onError: (e: Error) => toast.error(e.message),
   })
 }
+
+// notification center: the screens show their own errors
+export const useUnreadNotifications = () =>
+  useQuery({ queryKey: ['notifications', 'unread'], queryFn: () => api.notifications({ state: 'unread', limit: 5 }) })
+
+export const useNotificationPage = (q: NotificationQuery) =>
+  useQuery({ queryKey: ['notifications', 'page', q], queryFn: () => api.notifications(q), placeholderData: keepPreviousData })

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Building2, Check, ChevronDown, ChevronRight, Folder, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/notify'
 import {
   AlertDialog,
   AlertDialogCancel,

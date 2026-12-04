@@ -24,6 +24,11 @@ import type {
   TeamDetail,
   TeamRow,
   TreeView,
+  AppNotification,
+  NewNotification,
+  NotificationPage,
+  NotificationQuery,
+  NotificationSelection,
 } from './types'
 
 /** Error of the backend; `message` is in the interface language when the app knows its code. */
@@ -81,6 +86,12 @@ export const api = {
   loadSource: (path: string) => post<SourceStatus>('/api/source', { path }),
   forgetRecent: (path: string) => request<Config>('DELETE', `/api/source/recent${query({ path })}`),
   saveSettings: (fields: Partial<Config>) => request<Config>('PUT', '/api/settings', fields),
+  /** One page of the notifications, newest first. */
+  notifications: (q: NotificationQuery) => get<NotificationPage>(`/api/notifications${query({ ...q })}`),
+  addNotification: (n: NewNotification) => post<AppNotification>('/api/notifications', n),
+  /** Marks the selection read (read=false: unread again). */
+  markNotifications: (sel: NotificationSelection, read = true) => post<{ changed: number; unread: number }>(`/api/notifications/read?read=${read}`, sel),
+  deleteNotifications: (sel: NotificationSelection) => post<{ deleted: number; unread: number }>('/api/notifications/delete', sel),
   pickFolder: (initial?: string | null, title?: string) =>
     post<{ path: string | null }>('/api/dialog/folder', { initial, title }),
 

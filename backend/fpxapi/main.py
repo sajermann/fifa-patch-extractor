@@ -1168,6 +1168,9 @@ def open_exports_folder():
     return {'path': folder}
 
 
+from . import notification_routes  # noqa: E402,F401 - the notification center (before the interface's catch-all)
+
+
 # ---- errors and the interface ---------------------------------------------------------------------------------------
 
 @app.exception_handler(ApiError)

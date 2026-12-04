@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FolderOpen, Loader2, Package, Save, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -75,9 +75,9 @@ function ExportForm({ form, disabled }: { form: BasketForm; disabled: boolean })
         const next = await api.exportJob(job.id)
         setJob(next)
         if (next.state === 'done') {
-          toast.success(t('export.done', { name: next.result?.name ?? '' }), { description: t('export.doneIn', { time: clock(next.elapsed) }) })
+          toast.success(t('export.done', { name: next.result?.name ?? '' }), { description: t('export.doneIn', { time: clock(next.elapsed) }), keep: true })
           void qc.invalidateQueries({ queryKey: ['exports'] })
-        } else if (next.state === 'cancelled') toast.info(t('export.stopped'))
+        } else if (next.state === 'cancelled') toast.info(t('export.stopped'), { keep: true })
         else if (next.state === 'error') toast.error(t('export.failed', { error: next.error ?? '' }))
       } catch (e) {
         toast.error((e as Error).message)
