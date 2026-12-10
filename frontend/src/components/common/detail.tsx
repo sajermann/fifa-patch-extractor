@@ -121,7 +121,7 @@ export function BasketCheck({ checked, onChange, label, disabled }: { checked: b
   )
 }
 
-/** "Goes with Palmeiras" / "Goes with A, B, C and 5 more": the teams, leagues or players an item goes with. */
+/** "Goes with Team A" / "Goes with A, B, C and 5 more": the teams, leagues or players an item goes with. */
 export function useViaText() {
   const { t } = useI18n()
   return (via: BasketVia) => {
