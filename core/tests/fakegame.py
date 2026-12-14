@@ -360,6 +360,10 @@ ADBOARD_FILES = {
     f'data/sceneassets/adboard/specificadboard_{TEAM}_0_0_1.rx3': kit_rx3((0, 0, 200)),
     f'data/sceneassets/adboard/specificadboard_0_{LEAGUE}_0_0.rx3': kit_rx3((0, 200, 0)),
     'data/sceneassets/adboard/specificadboard_0_7_0_0 - copy.rx3': kit_rx3((1, 1, 1)),  # a stray copy: not read
+    f'data/sceneassets/tournament/specifictournament_0_0_{STADIUM}.rx3': kit_rx3((10, 20, 30)),  # stadium dressings
+    f'data/sceneassets/tournament/specifictournament_0_{LEAGUE}_{STADIUM}.rx3': kit_rx3((40, 50, 60)),
+    f'data/sceneassets/tournament/specifictournament_{TEAM}_0_0.rx3': kit_rx3((70, 80, 90)),
+    'data/sceneassets/tournament/specifictournament_0_0_3 1.rx3': kit_rx3((1, 1, 1)),  # a stray copy: not read
     'data/sceneassets/adboard/adboard_3_0.rx3': kit_rx3((120, 120, 0)),  # a board of the game
     f'data/fifarna/lua/assignments/teams/team_{TEAM}.lua': f'--Test\r\nassignTeamTournament({TEAM},{LEAGUE})\r\n'.encode(),
 }

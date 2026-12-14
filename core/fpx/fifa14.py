@@ -82,6 +82,8 @@ STADIUM_PICTURES = {'large': re.compile(r'data/ui/artassets/stadiumsbig/st_(\d+)
 ADBOARD_FOLDER = 'data/sceneassets/adboard/'
 ADBOARD_FILE = re.compile(r'data/sceneassets/adboard/specificadboard_(\d+)_(\d+)_(\d+)_(\d+)\.rx3$')
 ADBOARD_GAME_FILE = re.compile(r'data/sceneassets/adboard/adboard_(\d+)_(\d+)\.rx3$')
+DRESSING_FOLDER = 'data/sceneassets/tournament/'
+DRESSING_FILE = re.compile(r'data/sceneassets/tournament/specifictournament_(\d+)_(\d+)_(\d+)\.rx3$')
 TEAM_ASSIGNMENT = 'data/fifarna/lua/assignments/teams/team_{}.lua'
 STADIUM_SLOTS = 4
 STADIUM_NO_TIME = 5
@@ -546,6 +548,33 @@ class Fifa14Source:
     def league_adboards(self, lid: int) -> list[dict]:
         """The board files of a tournament id equal to the league's, for any team: {stadium, variant, path}."""
         return [b for b in self._adboards if b['team'] == 0 and b['tournament'] == lid]
+
+    # ---- stadium dressing ---------------------------------------------------------------------------------------
+
+    @cached_property
+    def _dressings(self) -> list[dict]:
+        """Every dressing file of a patch's stadium script: specifictournament_<team>_<tournament>_<stadium>.rx3, the
+        picture of the stadium's "tournament" part (banners on the stands; 0 = any). The clean game has none: it takes
+        tournament_<competition>_0.rx3."""
+        out = []
+        for path in self.files.list(DRESSING_FOLDER):
+            m = DRESSING_FILE.match(path)
+            if m:
+                team, tournament, stadium = (int(g) for g in m.groups())
+                out.append({'team': team, 'tournament': tournament, 'stadium': stadium, 'path': path})
+        return sorted(out, key=lambda b: (b['team'], b['tournament'], b['stadium']))
+
+    def team_dressings(self, tid: int) -> list[dict]:
+        """The dressing files named after the team: {tournament, stadium, path} (0 = any)."""
+        return [b for b in self._dressings if b['team'] == tid]
+
+    def league_dressings(self, lid: int) -> list[dict]:
+        """The dressing files of a tournament id equal to the league's, for any team: {stadium, path} (0 = any)."""
+        return [b for b in self._dressings if b['team'] == 0 and b['tournament'] == lid]
+
+    def stadium_dressings(self, sid: int) -> list[dict]:
+        """The dressing files of the stadium, for any team: {tournament, path} (0 = any)."""
+        return [b for b in self._dressings if b['team'] == 0 and b['stadium'] == sid]
 
     def team_tournament(self, tid: int) -> int | None:
         """The tournament a patch's script gives the team (assignTeamTournament in its assignment file), or None."""

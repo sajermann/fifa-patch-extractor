@@ -11,6 +11,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import threading
 import zipfile
@@ -232,6 +233,10 @@ GENERIC_PARTS = {'eyes': 'data/sceneassets/heads/eyes_{}_1_textures.rx3',
                  'hair': 'data/sceneassets/hair/hair_{}_1_0.rx3',
                  'hair_textures': 'data/sceneassets/hair/hair_{}_1_textures.rx3',
                  'hairlod': 'data/sceneassets/hairlod/hairlod_{}_1_0.rx3'}  # the manifest's list of each kind
+# the skin of a generic head with its beard drawn in: faces/face_0_1_0_<eyebrowcode>_<sideburnscode>_
+# <facialhaircolorcode>_<facialhairtypecode>_<skintypecode>_<skintonecode>_textures (one file per combination)
+GENERIC_FACE = re.compile(r'/face_0_1_0_(\d+)_(\d+)_(\d+)_(\d+)_(\d+)_(\d+)_textures\.rx3$')
+GAME_BEARDS = range(0, 8)  # the beards (facialhairtypecode) FIFA 14 itself has: a patch's own codes go above
 
 
 class _Builder:
@@ -244,7 +249,7 @@ class _Builder:
         self.nation_ids: set[int] = set()
         self.stadium_ids: set[int] = set()
         # generic parts of the source (codes) a real face that lacks its own needs: see generic_parts()
-        self.generic_needed: dict[str, set[int]] = {'eyes': set(), 'hair': set(), 'hairlod': set()}
+        self.generic_needed: dict[str, set[int]] = {'eyes': set(), 'hair': set(), 'hairlod': set(), 'beard': set()}
 
     # ---- files ----------------------------------------------------------------------------------------------
 
@@ -291,6 +296,17 @@ class _Builder:
             pic = self._picture(b['path'], f'{folder}/adboards/{name}.png', what, decode=_board_picture)
             if pic:
                 out.append({**pic, **{k: b[k] or None for k in keys if k != 'variant'}, 'variant': b['variant']})
+        return out
+
+    def _dressings(self, found: list[dict], folder: str, what: str, keys: tuple) -> list[dict]:
+        """The stadium dressing files of a league, team or stadium, decoded: [{image, source_path, original?, <keys>}]
+        (0 = any -> None)."""
+        out = []
+        for b in found:
+            name = '_'.join(str(b[k]) for k in keys)
+            pic = self._picture(b['path'], f'{folder}/dressings/{name}.png', what, decode=_board_picture)
+            if pic:
+                out.append({**pic, **{k: b[k] or None for k in keys}})
         return out
 
     def adboard(self, name: str) -> dict | None:
@@ -394,6 +410,8 @@ class _Builder:
             'adboards': self._adboards(self.src.league_adboards(lid), f'leagues/{lid}', f'league {lid} adboard',
                                        ('stadium', 'variant'))
             if self.opt.include_adboards and lid not in self.sel.league_no_adboards else [],
+            'dressings': self._dressings(self.src.league_dressings(lid), f'leagues/{lid}', f'league {lid} dressing',
+                                         ('stadium',)),
             'raw': self.src.related_rows('leagueid', lid),
         }
 
@@ -562,6 +580,8 @@ class _Builder:
             'adboards': self._adboards(self.src.team_adboards(tid), f'teams/{tid}', f'team {tid} adboard',
                                        ('tournament', 'stadium', 'variant'))
             if self.opt.include_adboards and pick.adboards else [],
+            'dressings': self._dressings(self.src.team_dressings(tid), f'teams/{tid}', f'team {tid} dressing',
+                                         ('tournament', 'stadium')),
             'raw': raw,
         }
 
@@ -630,13 +650,16 @@ class _Builder:
             self.generic_needed['hair'].add(row['hairtypecode'])
         elif hair and GENERIC_FACE_OWN['hairlod'].format(pid) not in paths:
             self.generic_needed['hairlod'].add(row['hairtypecode'])
+        beard = row.get('facialhairtypecode')
+        if not stored and isinstance(beard, int) and beard not in GAME_BEARDS:
+            self.generic_needed['beard'].add(beard)  # a generic head: his skin is the generic face of his beard
 
     def generic_parts(self) -> dict:
         """{'eyes': {code: {file}}, 'hair': {code: {files: {kind: file}}}, 'hairlod': {code: {file}}} of the generic
         parts noted by
         _note_generic, as the source game has them (a patch may change them or add its own codes; a code the source
         has no files of is left out)."""
-        out: dict = {'eyes': {}, 'hair': {}, 'hairlod': {}}
+        out: dict = {'eyes': {}, 'hair': {}, 'hairlod': {}, 'beard': {}}
         for key in ('eyes', 'hairlod'):
             for code in sorted(self.generic_needed[key]):
                 path = GENERIC_PARTS[key].format(code)
@@ -650,6 +673,19 @@ class _Builder:
                     files[kind] = self._original(path, data)
             if 'hair' in files and 'hair_textures' in files:
                 out['hair'][str(code)] = {'files': files}
+        if self.generic_needed['beard']:
+            faces: dict[int, dict[str, str]] = {}
+            for path in self.src.files.list('data/sceneassets/faces/'):
+                m = GENERIC_FACE.search(path)
+                if m and int(m.group(4)) in self.generic_needed['beard']:
+                    faces.setdefault(int(m.group(4)), {})['_'.join(m.group(i) for i in (1, 2, 3, 5, 6))] = path
+            for code in sorted(faces):  # a code the source has no files of: left out, as there
+                files = {}
+                for key, path in sorted(faces[code].items()):
+                    if (data := self._read(path, f'generic beard {code}')) is not None:
+                        files[key] = self._original(path, data)
+                if files:
+                    out['beard'][str(code)] = {'files': files}
         return out
 
     def nation(self, nid: int) -> dict | None:
@@ -721,6 +757,8 @@ class _Builder:
             'pictures': pictures,
             'files': files,
             'lighting': lighting_file if lighting else None,
+            'dressings': self._dressings(self.src.stadium_dressings(sid), f'stadiums/{sid}', f'stadium {sid} dressing',
+                                         ('tournament',)),
             'raw': self.src.related_rows('stadiumid', sid, skip=STADIUM_RAW_SKIP),
         }
 

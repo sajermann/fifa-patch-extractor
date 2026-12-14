@@ -10,14 +10,17 @@ imports a package decides how to use each value (convert codes, clean names, res
 package.json                       the manifest (below)
 leagues/<id>/logo.png, banner.png  league pictures, decoded
 leagues/<id>/adboards/<stadium>_<variant>.png             advertising boards of the league, decoded
+leagues/<id>/dressings/<stadium>.png                      stadium dressings of the league, decoded
 teams/<id>/crest.png               crest, decoded (crest-no-background.png when asked)
 teams/<id>/kits/<type>/jersey.png  kit textures, decoded (shorts.png beside it)
 teams/<id>/crowd/flag_<n>.png      the crowd's big flags, decoded (n = 0-3); banner.png = the big banner of the stands
 teams/<id>/adboards/<tournament>_<stadium>_<variant>.png  advertising boards of the team, decoded
+teams/<id>/dressings/<tournament>_<stadium>.png          stadium dressings of the team, decoded
 players/<id>/photo.png             player photo, decoded
 nations/<id>/flag.png              flag, decoded
 stadiums/<id>/picture-<n>.png      stadium picture of the menus, decoded (n = the game's picture variant)
 stadiums/<id>/lighting.json        light and sky settings of the stadium, by time of day
+stadiums/<id>/dressings/<tournament>.png  dressings of the stadium, decoded
 adboards/<file name>.png           advertising board picked on its own, decoded
 balls/<id>/picture.png             the ball's picture of the match settings, decoded
 game/<game path>                   files as the game reads them (chunked containers already unpacked):
@@ -74,6 +77,7 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 | `team_ids` | every team of the league in the source (not only the exported ones) |
 | `images` | `{logo, banner}` → `{image, source_path, original?}` |
 | `adboards[]` | `{image, source_path, original?, stadium, variant}`: the board files a patch's stadium script names after a tournament id equal to the league's id, for any team (`specificadboard_0_<league>_<stadium>_<variant>.rx3`; `stadium` null = any). Empty in the clean game (it picks its boards from a table of its executable) |
+| `dressings[]` | `{image, source_path, original?, stadium}`: the dressing files a patch's stadium script names after a tournament id equal to the league's id, for any team (`specifictournament_0_<league>_<stadium>.rx3`; `stadium` null = any): the picture of the stadium's "tournament" part (banners on the stands). Empty in the clean game (it takes `tournament_<competition>_0.rx3`) |
 | `raw` | rows with this `leagueid` (`leagues`, `leagueteamlinks`, ...) |
 
 ### Team
@@ -89,6 +93,7 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 | `roster[]` | the exported players: `player_id`, `jersey_number`, `position` (the game's code, 28 = substitute, 29 = reserve), `position_name` |
 | `formation` | `{id, name, base, shared, positions[], row}`: the `formations` row the team plays with: the one its `teamformationteamstylelinks` row points at (`shared: true` when it belongs to team -1, a formation other teams may use too), else its own row. `base` = which of the source's generic formations it is (its `relativeformationid`; a patch may have generic formations the game does not have, so compare the positions); each position `{code, name, x, y}`, 0-1 with the own goal at y 0; `row` = every column of that row but `teamid` and `formationid` (roles, run directions, offsets…). Null when the team has neither |
 | `adboards[]` | `{image, source_path, original?, tournament, stadium, variant}`: the board files a patch's stadium script names after the team (`specificadboard_<team>_<tournament>_<stadium>_<variant>.rx3`; `tournament` / `stadium` null = any). Empty in the clean game |
+| `dressings[]` | `{image, source_path, original?, tournament, stadium}`: the dressing files a patch's stadium script names after the team (`specifictournament_<team>_<tournament>_<stadium>.rx3`; `tournament` / `stadium` null = any). Empty in the clean game |
 | `adboard_tournament_id` | the tournament the patch's script gives the team (`assignTeamTournament` in `data/fifarna/lua/assignments/teams/team_<id>.lua`), or null. Its meaning is the patch's (a league id, an era…) |
 | `stadium_ids`, `stadium_custom_name` | stadiums of the team in the source (`teamstadiumlinks`) and the name it gives its stadium (`stadiumassignments`), or null |
 | `captain_id`, `takers` | ids as in the database (`penalty`, `free_kick`, `long_free_kick`, `left_corner`, `right_corner`); they may point to players that are not in the package |
@@ -134,6 +139,7 @@ none; packages made before 28/11/2026 have only the codes of the faces that lack
 | `eyes` | `{"<eyecolorcode>": {file, source_path}}` (`heads/eyes_<code>_1_textures.rx3`) |
 | `hair` | `{"<hairtypecode>": {files: {hair, hair_textures, hairlod?}}}` (`hair/hair_<code>_1_0.rx3`, `hair_<code>_1_textures.rx3`, `hairlod/hairlod_<code>_1_0.rx3`) |
 | `hairlod` | `{"<hairtypecode>": {file, source_path}}` (`hairlod/hairlod_<code>_1_0.rx3`): faces that have their own hair but not the hair seen from afar |
+| `beard` | `{"<facialhairtypecode>": {files: {"<eyebrow>_<sideburns>_<beard color>_<skin type>_<skin tone>": file}}}` (`faces/face_0_1_0_<eyebrowcode>_<sideburnscode>_<facialhaircolorcode>_<facialhairtypecode>_<skintypecode>_<skintonecode>_textures.rx3`): the skin of a generic head, with the beard drawn in. Only beards FIFA 14 itself lacks (codes above 7) worn by an exported generic head; every file the source has of that code. Optional (older packages have none) |
 
 ### Nation
 
@@ -161,6 +167,7 @@ The stadiums of the exported teams (when the export asked for them; a stadium sh
 | `conditions[]` | `{time_of_day, rain, snow}`: the times of day the stadium offers (`1` = day, `3` = night) and, for each, whether rain and snow are allowed (both false = clear sky only). From `timeofday1..4` and `tod1weather..4` of the `stadiums` row (weather bit 1 = rain, bit 2 = snow; time `5` = unused slot, left out) |
 | `pictures[]` | `{variant, image, source_path, original?}`: the menu pictures, cut to the part the screen draws |
 | `files` | `{game path: zip path}` of the scene: model, textures, the variants some patches add per home team (`specificstadium_*`), crowd placement, the glares of the floodlights (`fx/glares_*`; the `.lnx` is a text that names its effect `glares_<id>_<n>`) and the light beams (`volumefx_*`, only some stadiums) |
+| `dressings[]` | `{image, source_path, original?, tournament}`: the dressing files a patch's stadium script names after the stadium, for any team (`specifictournament_0_<tournament>_<stadium>.rx3`; `tournament` null = any): the picture of the stadium's "tournament" part (banners on the stands), one texture in the layout of the game's `tournament_<competition>_0.rx3` (1024x512 in the game). Empty in the clean game |
 | `lighting` | zip path of the stadium's light and sky settings, or null when the source has none: `{time of day: {field: values}}` with the fields of the record `stadiumdb/stad_<id>_<time of day>` of `data/rendering.cdb` (or `data/rendering_patch.cdb`, which goes over it): `weather_<dry, overcast, rain, snow>` = the light set, `env_*` = groups of four numbers with the sky |
 | `raw` | rows with this `stadiumid` (`stadiums`, `teamstadiumlinks`, `audiostadium`; not fixtures or saves) |
 

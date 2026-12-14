@@ -444,7 +444,7 @@ def test_a_face_without_its_eyes_and_hair_takes_the_generic_ones_of_the_source(t
                                                            'hairlod': b'generic hairlod 301'}
     assert not pkg.warnings  # the keeper has no real face: nothing of his goes
     # a whole face needs none
-    assert package.build(src, Selection(players=[fakegame.KEEPER])).manifest['generic_parts'] ==         {'eyes': {}, 'hair': {}, 'hairlod': {}}
+    assert package.build(src, Selection(players=[fakegame.KEEPER])).manifest['generic_parts'] ==         {'eyes': {}, 'hair': {}, 'hairlod': {}, 'beard': {}}
 
 
 def test_a_generic_head_takes_the_generic_eyes_and_hair_of_its_codes(tmp_path):
@@ -463,6 +463,31 @@ def test_a_generic_head_takes_the_generic_eyes_and_hair_of_its_codes(tmp_path):
     assert pkg.files[parts['eyes']['8']['file']] == b'patch eyes 8'
     assert {k: pkg.files[v] for k, v in parts['hair']['123']['files'].items()} == {
         'hair': b'patch hair 123', 'hair_textures': b'patch hair 123 textures'}
+
+
+def test_a_generic_head_takes_every_generic_face_of_a_beard_the_game_lacks(tmp_path):
+    # a patch of the source may add its own beards (facialhairtypecode 9): the skin of a generic head has the beard
+    # drawn in, one file per eyebrow, sideburns, beard color, skin type and tone: the package brings all of them
+    root = fakegame.build(str(tmp_path / 'game'))
+    faces = os.path.join(root, 'Game', 'data', 'sceneassets', 'faces')
+    os.makedirs(faces, exist_ok=True)
+    for name in ('face_0_1_0_0_0_0_9_0_4', 'face_0_1_0_2_0_3_9_1_8', 'face_0_1_0_0_0_0_6_0_4',
+                 'face_0_1_0_0_0_0_10_0_4'):
+        with open(os.path.join(faces, f'{name}_textures.rx3'), 'wb') as f:
+            f.write(name.encode())
+    src = Fifa14Source(root)
+    src.players[fakegame.KEEPER]['facialhairtypecode'] = 9  # the keeper has no real face
+    parts = package.build(src, Selection(players=[fakegame.KEEPER])).manifest['generic_parts']
+    assert set(parts['beard']) == {'9'}
+    pkg = package.build(src, Selection(players=[fakegame.KEEPER]))
+    files = pkg.manifest['generic_parts']['beard']['9']['files']
+    assert {k: pkg.files[v] for k, v in files.items()} == {'0_0_0_0_4': b'face_0_1_0_0_0_0_9_0_4',
+                                                           '2_0_3_1_8': b'face_0_1_0_2_0_3_9_1_8'}
+    # a beard FIFA 14 itself has (0-7) and a real face take none
+    src.players[fakegame.KEEPER]['facialhairtypecode'] = 6
+    src.players[fakegame.STAR]['facialhairtypecode'] = 10
+    parts = package.build(src, Selection(players=[fakegame.KEEPER, fakegame.STAR])).manifest['generic_parts']
+    assert parts['beard'] == {}
 
 
 def test_a_face_with_its_hair_but_not_the_one_seen_from_afar_takes_only_the_generic_one_from_afar(tmp_path):
@@ -495,3 +520,19 @@ def test_kit_crest_is_exported_only_when_the_game_draws_it(src, monkeypatch):
     for picture in (Image.new('RGBA', (16, 16), (200, 0, 0, 0)), None):
         kit, files = home_kit(picture)
         assert kit['crest'] is None and not any(n.endswith('kits/0/crest.png') for n in files)
+
+
+def test_stadium_dressings(src):
+    """The dressing files of a patch's stadium script (the stadium's "tournament" part), by stadium, league and team."""
+    pkg = package.build(src, Selection(leagues=[fakegame.LEAGUE], teams={fakegame.TEAM: TeamPick([fakegame.STAR])}))
+    stadium, = pkg.manifest['stadiums']
+    assert [d['tournament'] for d in stadium['dressings']] == [None, fakegame.LEAGUE]
+    own = stadium['dressings'][0]
+    assert own['source_path'] == f'data/sceneassets/tournament/specifictournament_0_0_{fakegame.STADIUM}.rx3'
+    assert own['image'] == f'stadiums/{fakegame.STADIUM}/dressings/0.png'
+    assert Image.open(io.BytesIO(pkg.files[own['image']])).convert('RGB').getpixel((1, 1)) == (10, 20, 30)
+    league = next(lg for lg in pkg.manifest['leagues'] if lg['source_id'] == fakegame.LEAGUE)
+    assert [d['stadium'] for d in league['dressings']] == [fakegame.STADIUM]
+    team = next(t for t in pkg.manifest['teams'] if t['source_id'] == fakegame.TEAM)
+    assert [(d['tournament'], d['stadium']) for d in team['dressings']] == [(None, None)]
+    assert not [w for w in pkg.warnings if 'dressing' in w]
