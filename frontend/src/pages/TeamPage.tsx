@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/api/client'
 import type { KitInfo, RGB, RosterRow, StadiumInfo, TeamDetail } from '@/api/types'
-import { Badge, BasketCheck, Facts, FillScroll, OverallBadge, RawTable, Section } from '@/components/common/detail'
+import { Badge, BasketCheck, ColorValue, Facts, FieldRows, FillScroll, OverallBadge, RawTable, Section, ValueBar } from '@/components/common/detail'
 import { AdboardFiles, ColorDot, Crest, CrowdImage, EquipmentImage, KitImage, LeagueImage, Photo } from '@/components/common/pictures'
 import { LanguageNames } from '@/components/common/names'
 import { FormationPitch } from '@/components/common/FormationPitch'
@@ -150,26 +150,39 @@ function DataTab({ data }: { data: TeamDetail }) {
             />
           </Section>
           <Section title={t('fieldGroup.club')}>
-            <Facts
-              items={[
-                ...Object.entries(data.club).map(([k, v]) => [label(t, k), k === 'transferbudget' && v !== null ? v.toLocaleString() : v] as [string, React.ReactNode]),
-                [
-                  t('field.rivalteam'),
-                  data.rival ? (
-                    <Link key="r" to={`/teams/${data.rival.id}`} className="inline-flex items-center gap-1.5 hover:underline">
+            <FieldRows
+              rows={[
+                ...['domesticprestige', 'internationalprestige'].map((k) => ({
+                  label: label(t, k),
+                  hint: hint(t, k),
+                  value: <ValueBar value={data.club[k]} max={20} />,
+                })),
+                { label: label(t, 'transferbudget'), value: data.club.transferbudget?.toLocaleString() ?? '—' },
+                {
+                  label: t('field.rivalteam'),
+                  value: data.rival ? (
+                    <Link to={`/teams/${data.rival.id}`} className="inline-flex items-center gap-1.5 hover:underline">
                       <Crest id={data.rival.id} size={32} className="size-4" />
                       {data.rival.name}
                     </Link>
                   ) : (
                     '—'
                   ),
-                ],
+                },
               ]}
             />
           </Section>
         </div>
+        {/* as the Studio: the three parts of the game's tactics menu, the positionings as their names */}
         <Section title={t('fieldGroup.tactics')}>
-          <Facts items={Object.entries(data.tactics).map(([k, v]) => [label(t, k), v] as [string, React.ReactNode])} />
+          <FieldRows
+            rows={TACTICS.map((k) => ({
+              heading: TACTIC_HEADINGS[k] && t(TACTIC_HEADINGS[k]),
+              label: label(t, k),
+              hint: hint(t, k),
+              value: TACTIC_CHOICES.includes(k) ? choice(t, k, data.tactics[k]) : <ValueBar value={data.tactics[k]} min={1} max={100} />,
+            }))}
+          />
         </Section>
       </div>
       <Section title={t('section.names')}>
@@ -226,7 +239,7 @@ function CrestTab({ data }: { data: TeamDetail }) {
   const op = useBasketOp()
   const checker = 'size-32 rounded bg-[repeating-conic-gradient(#8881_0_25%,transparent_0_50%)] bg-[length:16px_16px]'
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <Section title={t('section.crest')}>
         <div className="flex flex-wrap items-center gap-6">
           <div className="text-center text-xs text-muted-foreground">
@@ -258,19 +271,16 @@ function CrestTab({ data }: { data: TeamDetail }) {
           <Facts items={[[t('teams.crestFrom'), data.crest_where ?? '—']]} />
         </div>
       </Section>
+      {/* as the Studio's colors: the label on top, the color in a square and its code in a box like an input */}
       <Section title={t('col.colors')}>
-        <Facts
-          items={data.colors.map(
-            (c, i) =>
-              [
-                t('teams.colorN', { n: i + 1 }),
-                <span key={i} className="inline-flex items-center gap-2">
-                  <ColorDot rgb={c} />
-                  <span className="font-mono text-xs text-muted-foreground">{c.join(', ')}</span>
-                </span>,
-              ] as [string, React.ReactNode],
-          )}
-        />
+        <div className="space-y-4">
+          {data.colors.map((c, i) => (
+            <div key={i} className="space-y-1.5">
+              <Label>{t('teams.colorN', { n: i + 1 })}</Label>
+              <ColorValue rgb={c} />
+            </div>
+          ))}
+        </div>
       </Section>
     </div>
   )
@@ -327,10 +337,19 @@ function LeaguesTab({ data }: { data: TeamDetail }) {
 
 /** A database column's label (field.<column>, as in the FIFA 14 Studio), else the column itself. */
 const label = (t: (k: MessageKey) => string, column: string) => (hasMessage(`field.${column}`) ? t(`field.${column}` as MessageKey) : column)
+const hint = (t: (k: MessageKey) => string, column: string) => (hasMessage(`field.${column}.hint`) ? t(`field.${column}.hint` as MessageKey) : undefined)
+/** The name of a choice of a tactic (option.<column>.<value>), or the number when it has none. */
+const choice = (t: (k: MessageKey) => string, column: string, value: number | null | undefined) =>
+  value === null || value === undefined ? '—' : hasMessage(`option.${column}.${value}`) ? t(`option.${column}.${value}` as MessageKey) : value
+
+/** The tactics in the order of the game's menu (as the Studio), its three parts and the two-choice fields. */
+const TACTICS = ['busbuildupspeed', 'buspassing', 'busdribbling', 'buspositioning', 'ccpassing', 'cccrossing', 'ccshooting', 'ccpositioning', 'defmentality', 'defaggression', 'defteamwidth', 'defdefenderline']
+const TACTIC_HEADINGS: Record<string, MessageKey> = { busbuildupspeed: 'tactics.buildUp', ccpassing: 'tactics.chanceCreation', defmentality: 'tactics.defence' }
+const TACTIC_CHOICES = ['buspositioning', 'ccpositioning', 'defdefenderline']
 
 function Roster({ data }: { data: TeamDetail }) {
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-4">
         <RosterTable data={data} />
         <Takers data={data} />
@@ -379,14 +398,45 @@ function Takers({ data }: { data: TeamDetail }) {
   )
 }
 
+/** The name as it fits under a dot of the pitch (as the Studio). */
+const shortName = (name: string) => {
+  if (name.length <= 14) return name
+  const last = name.split(' ').pop() ?? name
+  return last.length <= 14 ? last : `${name.slice(0, 13)}…`
+}
+
+/** The team's formation on the Studio's pitch, upright: each of the 11 places at the x/y of the team's formations row,
+ * the starter there (the squad player whose position is that code) with his number, the place's position under it and
+ * his name under that; the dot takes the color of the player's own position. */
 function Formation({ data }: { data: TeamDetail }) {
   const { t } = useI18n()
   const f = data.formation
+  const used = new Set<number>()
+  const starters = (f?.positions ?? []).map((p) => {
+    const found = data.roster.find((r) => r.link_position === p.code && !used.has(r.id))
+    if (found) used.add(found.id)
+    return found
+  })
+  const columns: Record<string, number> = {}
+  f?.positions.forEach((p, i) => {
+    columns[`offset${i}x`] = p.x ?? 0.5
+    columns[`offset${i}y`] = p.y ?? 0.5
+    if (p.code !== null) columns[`position${i}`] = p.code
+  })
   return (
     <Section title={f?.name ? `${t('squad.formation')}: ${f.name}` : t('squad.formation')} className="xl:sticky xl:top-0">
       {f ? (
         <>
-          <FormationPitch formation={f} roster={data.roster} />
+          <FormationPitch
+            columns={columns}
+            vertical
+            arrows={false}
+            captions={f.positions.map((p) => p.name ?? (p.code !== null ? String(p.code) : ''))}
+            inner={starters.map((r) => (r?.jersey_number != null ? String(r.jersey_number) : null))}
+            labels={starters.map((r) => (r ? shortName(r.name) : '—'))}
+            dim={starters.map((r) => !r)}
+            colors={starters.map((r) => r?.position_code)}
+          />
           <p className="mt-2 text-xs text-muted-foreground">{t('teams.formationHint')}</p>
         </>
       ) : (

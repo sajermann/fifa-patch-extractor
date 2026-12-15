@@ -22,7 +22,7 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
   const k = (key: string, vars?: Record<string, string | number>) => t(`${kind}.${key}` as MessageKey, vars)
   usePageLabel(t(`nav.${kind}` as MessageKey))
   const list = useListState(FILTERS)
-  const { data, isFetching, isLoading } = useList(kind, list.request, (p) => api.equipment(kind, p))
+  const { data, isFetching } = useList(kind, list.request, (p) => api.equipment(kind, p))
   const op = useBasketOp()
   const tree = useTreeOp()
   const sortState = { sort: list.sort, dir: list.dir, update: list.update, current: data?.sort ?? '', currentDir: data?.dir ?? '' }
@@ -32,7 +32,7 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
         <h1 className="text-2xl font-semibold">{k('title')}</h1>
         <p className="text-sm text-muted-foreground">{k('subtitle')}</p>
       </div>
-      <FilterBar active={list.active} onClear={list.clear}>
+      <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={k('search')} />
         <FilterSelect
           value={list.values.used}
@@ -45,7 +45,7 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
         />
         <BasketFilter value={list.values.in_basket} onChange={(v) => list.update({ in_basket: v })} />
       </FilterBar>
-      <ScrollTable loading={isLoading}>
+      <ScrollTable loading={isFetching} empty={!data}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">

@@ -237,6 +237,28 @@ export function AdboardImage({
   );
 }
 
+/** A stadium dressing file of the stadium `sid` (`name` = its file name): its 1024x512 picture. A click opens it big. */
+export function DressingImage({
+  sid,
+  name,
+  size,
+  className,
+}: {
+  sid: number;
+  name: string;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <GameImage
+      url={`/api/image/dressing/${sid}/${encodeURIComponent(name)}${size ? `?size=${size}` : ""}`}
+      alt=""
+      className={className}
+      fallback={<ImageOff className="size-1/4" />}
+    />
+  );
+}
+
 /** Board files side by side (the picture of each, tall as in the game: 16 bands, top to bottom) with their names. */
 export function AdboardFiles({ names }: { names: string[] }) {
   return (

@@ -17,7 +17,7 @@ export function StadiumsPage() {
   const { t } = useI18n()
   usePageLabel(t('nav.stadiums'))
   const list = useListState(FILTERS)
-  const { data, isFetching, isLoading } = useList('stadiums', list.request, api.stadiums)
+  const { data, isFetching } = useList('stadiums', list.request, api.stadiums)
   const options = useOptions().data
   const op = useBasketOp()
   const tree = useTreeOp()
@@ -28,7 +28,7 @@ export function StadiumsPage() {
         <h1 className="text-2xl font-semibold">{t('stadiums.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('stadiums.subtitle')}</p>
       </div>
-      <FilterBar active={list.active} onClear={list.clear}>
+      <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={t('stadiums.search')} />
         <FilterSelect
           value={list.values.country}
@@ -47,7 +47,7 @@ export function StadiumsPage() {
         />
         <BasketFilter value={list.values.in_basket} onChange={(v) => list.update({ in_basket: v })} />
       </FilterBar>
-      <ScrollTable loading={isLoading}>
+      <ScrollTable loading={isFetching} empty={!data}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">

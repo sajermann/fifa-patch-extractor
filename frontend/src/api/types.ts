@@ -267,6 +267,9 @@ export interface StadiumDetail extends StadiumRow {
   /** StadiumName_ in every language of the game: {key: {language: text}} */
   language_names: Record<string, Record<string, string>>
   teams: (TeamRow & { stadium_custom_name: string | null })[]
+  /** the dressing files a patch's stadium script names after the stadium: the tournament (null = any) and the
+   * league with that id */
+  dressings: { name: string; tournament: number | null; league: string | null }[]
 }
 
 export interface KitInfo {

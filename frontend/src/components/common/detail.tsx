@@ -1,5 +1,5 @@
 import { PackageCheck, PackagePlus } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -74,6 +74,55 @@ export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+/** The fields of a card as the FIFA 14 Studio's field rows (label on the left, the value on the right), read-only. A
+ * `heading` starts a part of the card (as the parts of a group the game shows). */
+export function FieldRows({ rows }: { rows: { label: ReactNode; hint?: ReactNode; value: ReactNode; heading?: ReactNode }[] }) {
+  return (
+    <div className="grid gap-3">
+      {rows.map((r, i) => (
+        <Fragment key={i}>
+          {r.heading && <p className="pt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase first:pt-0">{r.heading}</p>}
+          <div className="grid items-center gap-1 sm:grid-cols-[minmax(9rem,40%)_1fr] sm:gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm">{r.label}</p>
+              {r.hint && <p className="text-xs text-muted-foreground">{r.hint}</p>}
+            </div>
+            <div className="min-w-0 text-sm">{r.value ?? '—'}</div>
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
+/** A number of a range as the Studio's slider shows it, without the handle (nothing is edited here): a bar, then the
+ * number. */
+export function ValueBar({ value, min = 0, max = 100 }: { value: number | null | undefined; min?: number; max?: number }) {
+  const v = typeof value === 'number' ? value : null
+  const part = v === null ? 0 : Math.max(0, Math.min(1, (v - min) / (max - min)))
+  return (
+    <div className="flex items-center gap-3">
+      <div className="h-1 grow overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${part * 100}%` }} />
+      </div>
+      <span className="w-8 shrink-0 text-right text-sm tabular-nums">{v ?? '—'}</span>
+    </div>
+  )
+}
+
+/** A color as the Studio's color field shows it, read-only: the color in a square, then its code in a box like an input. */
+export function ColorValue({ rgb }: { rgb: (number | null)[] }) {
+  const hex = '#' + rgb.slice(0, 3).map((v) => Math.max(0, Math.min(255, v ?? 0)).toString(16).padStart(2, '0')).join('').toUpperCase()
+  return (
+    <div className="flex items-center gap-2">
+      <span className="h-9 w-12 shrink-0 rounded-md border p-1">
+        <span className="block size-full rounded-sm" style={{ background: hex }} />
+      </span>
+      <Input readOnly value={hex} title={rgb.join(', ')} className="w-28 font-mono" />
+    </div>
   )
 }
 

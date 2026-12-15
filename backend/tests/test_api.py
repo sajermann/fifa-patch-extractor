@@ -154,6 +154,11 @@ def test_stadiums(client):
     assert d['detail']['times'] == [1] and d['teams'][0]['stadium_custom_name'] == 'Custom Park'
     assert d['detail']['conditions'] == [{'time_of_day': 1, 'rain': True, 'snow': True},
                                          {'time_of_day': 3, 'rain': True, 'snow': False}]
+    assert [(b['tournament'], b['league']) for b in d['dressings']] == [(None, None), (fakegame.LEAGUE, client.get(f'/api/leagues/{fakegame.LEAGUE}').json()['name'])]
+    for b in d['dressings']:
+        r = client.get(f'/api/image/dressing/{fakegame.STADIUM}/{b["name"]}', params={'size': 64})
+        assert r.status_code == 200 and r.headers['content-type'] == 'image/png'
+    assert client.get(f'/api/image/dressing/{fakegame.STADIUM}/nothing').status_code == 404
     assert client.get('/api/stadiums/999').status_code == 404
 
     def op(name, **args):

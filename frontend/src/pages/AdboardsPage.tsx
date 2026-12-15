@@ -18,7 +18,7 @@ export function AdboardsPage() {
   const { t } = useI18n()
   usePageLabel(t('nav.adboards'))
   const list = useListState(FILTERS)
-  const { data, isFetching, isLoading } = useList('adboards', list.request, api.adboards)
+  const { data, isFetching } = useList('adboards', list.request, api.adboards)
   const op = useBasketOp()
   const tree = useTreeOp()
   const sortState = { sort: list.sort, dir: list.dir, update: list.update, current: data?.sort ?? '', currentDir: data?.dir ?? '' }
@@ -38,7 +38,7 @@ export function AdboardsPage() {
         <h1 className="text-2xl font-semibold">{t('adboards.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('adboards.subtitle')}</p>
       </div>
-      <FilterBar active={list.active} onClear={list.clear}>
+      <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={t('adboards.search')} />
         <FilterSelect
           value={list.values.kind}
@@ -51,7 +51,7 @@ export function AdboardsPage() {
         />
         <BasketFilter value={list.values.in_basket} onChange={(v) => list.update({ in_basket: v })} />
       </FilterBar>
-      <ScrollTable loading={isLoading}>
+      <ScrollTable loading={isFetching} empty={!data}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">

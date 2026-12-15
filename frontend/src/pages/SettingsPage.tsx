@@ -8,15 +8,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { api } from '@/api/client'
 import type { Config, Status } from '@/api/types'
 import { Facts, Section } from '@/components/common/detail'
-import { LANGS, useI18n, type Lang } from '@/i18n'
+import { useI18n } from '@/i18n'
 import { APP_NAME, APP_VERSION, AUTHOR_GITHUB, AUTHOR_NAME, REPO_URL } from '@/lib/about'
-import { useTheme } from '@/lib/theme'
 import { exportResourcesErrors, plannedThreads, useMachine, type ExportResourcesValue } from '@/lib/exportResources'
 import { useStatus } from '@/state/queries'
 
 export function SettingsPage() {
-  const { t, lang, setLang } = useI18n()
-  const { theme, setTheme } = useTheme()
+  const { t } = useI18n()
   const status = useStatus().data
   const qc = useQueryClient()
   const save = useMutation({
@@ -36,44 +34,6 @@ export function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold">{t('settings.title')}</h1>
-      <Section title={t('settings.interface')}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t('settings.language')}</p>
-            <Select
-              value={lang}
-              onValueChange={(v) => {
-                setLang(v as Lang)
-                save.mutate({ language: v as Lang })
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LANGS.map((l) => (
-                  <SelectItem key={l.value} value={l.value}>
-                    {l.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t('settings.theme')}</p>
-            <Select value={theme} onValueChange={setTheme}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="system">{t('theme.system')}</SelectItem>
-                <SelectItem value="light">{t('theme.light')}</SelectItem>
-                <SelectItem value="dark">{t('theme.dark')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </Section>
       <Section title={t('settings.gameNames')}>
         <p className="mb-3 text-sm text-muted-foreground">{t('settings.gameNamesHint')}</p>
         <Select value={status?.config.game_language ?? 'eng_us'} onValueChange={(v) => save.mutate({ game_language: v })} disabled={!languages.length}>

@@ -14,7 +14,7 @@ export function LeaguesPage() {
   const { t } = useI18n()
   usePageLabel(t('nav.leagues'))
   const list = useListState(FILTERS)
-  const { data, isFetching, isLoading } = useList('leagues', list.request, api.leagues)
+  const { data, isFetching } = useList('leagues', list.request, api.leagues)
   const options = useOptions().data
   const tree = useTreeOp()
   const sortState = { sort: list.sort, dir: list.dir, update: list.update, current: data?.sort ?? '', currentDir: data?.dir ?? '' }
@@ -24,7 +24,7 @@ export function LeaguesPage() {
         <h1 className="text-2xl font-semibold">{t('leagues.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('leagues.subtitle')}</p>
       </div>
-      <FilterBar active={list.active} onClear={list.clear}>
+      <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={t('leagues.search')} />
         <FilterSelect
           value={list.values.country}
@@ -40,7 +40,7 @@ export function LeaguesPage() {
         />
         <BasketFilter value={list.values.in_basket} onChange={(v) => list.update({ in_basket: v })} />
       </FilterBar>
-      <ScrollTable loading={isLoading}>
+      <ScrollTable loading={isFetching} empty={!data}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">

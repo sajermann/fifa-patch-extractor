@@ -26,7 +26,7 @@ export function NationsPage() {
   const { t } = useI18n()
   usePageLabel(t('nav.nations'))
   const list = useListState(FILTERS)
-  const { data, isFetching, isLoading } = useList('nations', list.request, api.nations)
+  const { data, isFetching } = useList('nations', list.request, api.nations)
   const options = useOptions().data
   const tree = useTreeOp()
   const confederation = useConfederationName()
@@ -37,7 +37,7 @@ export function NationsPage() {
         <h1 className="text-2xl font-semibold">{t('nations.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('nations.subtitle')}</p>
       </div>
-      <FilterBar active={list.active} onClear={list.clear}>
+      <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={t('nations.search')} />
         <FilterSelect
           value={list.values.confederation}
@@ -47,7 +47,7 @@ export function NationsPage() {
         />
         <BasketFilter value={list.values.in_basket} onChange={(v) => list.update({ in_basket: v })} />
       </FilterBar>
-      <ScrollTable loading={isLoading}>
+      <ScrollTable loading={isFetching} empty={!data}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">

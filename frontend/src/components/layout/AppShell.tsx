@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { useStatus } from '@/state/queries'
 import { LoadingBlock } from './LoadingBlock'
 import { NotificationBell } from './NotificationBell'
+import { PreferencesMenu } from './PreferencesMenu'
 import { TrailTracker } from '@/lib/back'
 import { AdjustDialog } from '@/components/common/selectionTree'
 
@@ -89,9 +90,12 @@ export function AppShell() {
             icon={Package}
             extra={total > 0 ? <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">{total}</span> : undefined}
           />
+          <NavItem to="/settings" label="nav.settings" icon={Settings} />
         </nav>
         <div className="mt-auto space-y-2">
-          <NavItem to="/settings" label="nav.settings" icon={Settings} />
+          <div className="px-1">
+            <PreferencesMenu />
+          </div>
           <div className="space-y-0.5 px-3 pt-2 text-xs text-muted-foreground">
             <p className="flex items-center justify-between gap-2">
               <span>

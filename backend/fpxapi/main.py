@@ -437,6 +437,11 @@ def stadium_detail(sid: int):
         'language_names': src.language_names('stadium', sid),  # the Data tab (StadiumName_ in every language)
         'teams': [{**r, 'stadium_custom_name': src.stadium_custom_names.get(r['id'])}
                   for r in _with_basket('teams', teams)],
+        # the dressing files a patch's stadium script names after the stadium (banners on the stands; none in the
+        # clean game): the tournament they are for (None = any), and the league with that id
+        'dressings': [{'name': _board_name(b), 'tournament': b['tournament'] or None,
+                       'league': idx.leagues[b['tournament']]['name'] if b['tournament'] in idx.leagues else None}
+                      for b in src.stadium_dressings(sid)],
     }
 
 
@@ -716,6 +721,27 @@ def adboard_image(name: str, size: Optional[int] = None):
             img = img.resize((s, round(s * img.height / img.width)))
         return images.png(img)
     return _png(('adboard', name, s), make)
+
+
+@app.get('/api/image/dressing/{sid}/{name}')
+def dressing_image(sid: int, name: str, size: Optional[int] = None):
+    """A stadium dressing file's picture (1024x512 in the game), or `size` pixels wide."""
+    src, _ = ready()
+    found = next((b for b in src.stadium_dressings(sid) if _board_name(b) == name), None)
+    s = _size(size)
+
+    def make():
+        if not found:
+            return None
+        data = src.files.read(found['path'])
+        textures = rx3.textures(data) if data else []
+        if not textures:
+            return None
+        img = rx3.to_image(data, textures[0])
+        if s:
+            img = img.resize((s, round(s * img.height / img.width)))
+        return images.png(img)
+    return _png(('dressing', sid, name, s), make)
 
 
 @app.get('/api/image/equipment/{kind}/{code}')

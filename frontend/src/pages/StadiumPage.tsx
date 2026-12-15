@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/api/client'
 import { BasketButton, Section } from '@/components/common/detail'
-import { Crest, StadiumImage } from '@/components/common/pictures'
+import { Crest, DressingImage, StadiumImage } from '@/components/common/pictures'
 import { LanguageNames } from '@/components/common/names'
 import { RowSelect, SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
 import { Stadium3D, StadiumDatabase, StadiumDetails, StadiumFields } from '@/components/common/stadium'
@@ -17,8 +17,8 @@ import { useBasketOp, useToken } from '@/state/queries'
 
 const TABS = ['overview', 'data', 'raw'] as const
 
-/** One stadium. The Overview tab is laid out as the FIFA 14 Studio's: the data and pictures on top, then the teams
- * that play there beside the 3D (always open). */
+/** One stadium. The Overview tab is laid out as the FIFA 14 Studio's: the data and pictures on top; below, the
+ * dressing over the teams that play there on the left and the 3D (always open) on the right. */
 export function StadiumPage() {
   const { t } = useI18n()
   const id = Number(useParams().id)
@@ -70,49 +70,71 @@ export function StadiumPage() {
           <TabsTrigger value="data">{t('tab.data')}</TabsTrigger>
           <TabsTrigger value="raw">{t('tab.raw')}</TabsTrigger>
         </TabsList>
-        {/* as the FIFA 14 Studio: the data and pictures on top, then the teams beside the 3D (always open) */}
+        {/* as the FIFA 14 Studio: the data and pictures on top; below, the dressing over the teams and the 3D on the right */}
         <TabsContent value="overview" className="min-h-0 flex-1 space-y-4 overflow-auto">
           <StadiumDetails stadium={data.detail} title={t('section.details')} grid />
-          <div className="grid gap-4 lg:h-[70vh] lg:grid-cols-2">
-            <Section scroll className="max-h-[70vh] lg:h-full lg:max-h-none" title={t('stadiums.teams', { count: data.teams.length })}>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10">
-                      <SelectAllHead rows={data.teams} total={data.teams.length} onPick={(ids, on) => tree.setMany(ids.map((i) => `team:${i}`), on ? 'all' : 'none')} />
-                    </TableHead>
-                    <TableHead className="w-full">{t('col.name')}</TableHead>
-                    <TableHead className="text-right">{t('col.customName')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.teams.length === 0 && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Section title={t('stadium.dressing')}>
+                <p className="mb-3 text-xs text-muted-foreground">{t('stadium.dressingHint')}</p>
+                {data.dressings.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t('stadium.dressingNone')}</p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {data.dressings.map((d) => (
+                      <figure key={d.name} className="min-w-0 space-y-1">
+                        <DressingImage sid={data.id} name={d.name} size={1024} className="aspect-[2/1] w-full rounded border bg-muted/40" />
+                        <figcaption className="text-xs text-muted-foreground">
+                          {d.tournament === null ? t('stadium.dressingAny') : (d.league ?? t('stadium.dressingTournament', { id: d.tournament }))}
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                )}
+              </Section>
+              <Section scroll className="max-h-[70vh] lg:h-0 lg:max-h-none lg:min-h-64 lg:flex-1" title={t('stadiums.teams', { count: data.teams.length })}>
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
-                        {t('stadiums.noTeams')}
-                      </TableCell>
+                      <TableHead className="w-10">
+                        <SelectAllHead rows={data.teams} total={data.teams.length} onPick={(ids, on) => tree.setMany(ids.map((i) => `team:${i}`), on ? 'all' : 'none')} />
+                      </TableHead>
+                      <TableHead className="w-full">{t('col.name')}</TableHead>
+                      <TableHead className="text-right">{t('col.customName')}</TableHead>
                     </TableRow>
-                  )}
-                  {data.teams.map((tm) => (
-                    <TableRow key={tm.id}>
-                      <TableCell>
-                        <RowSelect row={tm} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Crest id={tm.id} size={64} available={tm.has_crest} className="size-7 shrink-0" />
-                          <Link to={`/teams/${tm.id}?tab=stadium`} className="font-medium text-foreground underline-offset-4 hover:underline">
-                            {tm.name}
-                          </Link>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">{tm.stadium_custom_name ?? '—'}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Section>
-            <Stadium3D stadium={data.detail} open className="h-[70vh] lg:h-full" />
+                  </TableHeader>
+                  <TableBody>
+                    {data.teams.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
+                          {t('stadiums.noTeams')}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {data.teams.map((tm) => (
+                      <TableRow key={tm.id}>
+                        <TableCell>
+                          <RowSelect row={tm} />
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Crest id={tm.id} size={64} available={tm.has_crest} className="size-7 shrink-0" />
+                            <Link to={`/teams/${tm.id}?tab=stadium`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                              {tm.name}
+                            </Link>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">{tm.stadium_custom_name ?? '—'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Section>
+            </div>
+            {/* the 3D follows the height of the left column (at least 70% of the screen), never the other way */}
+            <div className="relative lg:min-h-[70vh]">
+              <Stadium3D stadium={data.detail} open className="h-[70vh] lg:absolute lg:inset-0 lg:h-auto" />
+            </div>
           </div>
         </TabsContent>
         <TabsContent value="data" className="min-h-0 flex-1 space-y-4 overflow-auto">
