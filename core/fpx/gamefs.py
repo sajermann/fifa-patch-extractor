@@ -100,6 +100,10 @@ class GameFiles:
     def exists(self, path: str) -> bool:
         return self.where(path) is not None
 
+    def loose_file(self, path: str) -> str | None:
+        """The file on disk of a loose game path (the copy the game reads), or None when it comes from an archive."""
+        return self._loose.get(normalize(path))
+
     @contextmanager
     def open_raw(self, path: str):
         """Open the stored entry as (file, offset, size), without loading it or the surrounding archive."""

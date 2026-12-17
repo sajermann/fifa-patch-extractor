@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from urllib.parse import urlsplit
 
-from . import chants, equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, rx3
+from . import chants, chunk, equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, rx3
 
 FORMAT = 'fifa-patch-package'
 FORMAT_VERSION = 1
@@ -126,13 +126,24 @@ class _Progress:
 class Spool(MutableMapping):
     """The package's files kept in a folder instead of the memory (a whole patch passes tens of GB): {zip name:
     bytes} as a dict, each value a file named by the hash of its key. Safe from several threads. close() removes
-    the folder."""
+    the folder. A file of the game that goes as it is (most of the bytes: stadiums, kits, hair...) is not copied:
+    link() keeps only where it is, and it is read from there when the zip is written."""
 
     def __init__(self, folder: str):
         self.folder = folder
         os.makedirs(folder, exist_ok=True)
         self._sizes: dict[str, int] = {}
+        self._links: dict[str, str] = {}  # zip name -> file of the game holding its bytes
         self._lock = threading.Lock()
+
+    def link(self, key: str, source: str, size: int) -> None:
+        """The value of `key` is the whole file `source` (`size` bytes), read when asked for."""
+        with self._lock:
+            had_file = key in self._sizes and key not in self._links
+            self._sizes[key] = size
+            self._links[key] = source
+        if had_file:
+            os.remove(self._path(key))
 
     def _path(self, key: str) -> str:
         return os.path.join(self.folder, hashlib.sha1(key.encode('utf-8')).hexdigest())
@@ -142,17 +153,20 @@ class Spool(MutableMapping):
             f.write(data)
         with self._lock:
             self._sizes[key] = len(data)
+            self._links.pop(key, None)
 
     def __getitem__(self, key: str) -> bytes:
         if key not in self._sizes:
             raise KeyError(key)
-        with open(self._path(key), 'rb') as f:
+        with open(self._links.get(key) or self._path(key), 'rb') as f:
             return f.read()
 
     def __delitem__(self, key: str) -> None:
         with self._lock:
             del self._sizes[key]
-        os.remove(self._path(key))
+            linked = self._links.pop(key, None)
+        if linked is None:
+            os.remove(self._path(key))
 
     def __contains__(self, key) -> bool:
         return key in self._sizes
@@ -168,6 +182,13 @@ class Spool(MutableMapping):
 
     def close(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _file_size(path: str) -> int | None:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return None
 
 
 def _size(files, key: str) -> int:
@@ -265,8 +286,15 @@ class _Builder:
         return data
 
     def _original(self, game_path: str, data: bytes) -> str:
+        """The game file as it is, at game/<path>. With the files on the disk (Spool), a loose file stored as it is
+        read (not a chunked container) is not copied: the zip reads it from the game (it saves writing and reading
+        again almost the whole package)."""
         name = f'game/{game_path}'
-        self.files[name] = data
+        source = self.src.files.loose_file(game_path) if isinstance(self.files, Spool) else None
+        if source and not chunk.is_chunked(data) and _file_size(source) == len(data):
+            self.files.link(name, source, len(data))
+        else:
+            self.files[name] = data
         return name
 
     def _picture(self, game_path: str | None, zip_path: str, what: str, decode=images.decode_dds, extra=None):

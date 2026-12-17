@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import os
@@ -7,7 +8,7 @@ import pytest
 from PIL import Image
 
 import fakegame
-from fpx import equipment, package
+from fpx import chunk, equipment, package
 from fpx.fifa14 import Fifa14Source
 from fpx.package import Options, Selection, TeamPick
 
@@ -414,7 +415,15 @@ def test_files_kept_on_the_disk_give_the_same_zip(src, tmp_path):
     spool = os.path.join(tmp_path, 'parts')
     in_memory = package.build(src, _everything(src))
     on_disk = package.build(src, _everything(src), workers=3, spool=spool)
-    assert isinstance(on_disk.files, package.Spool) and len(os.listdir(spool)) == len(on_disk.files)
+    assert isinstance(on_disk.files, package.Spool)
+    # the loose files of the game that go as they are stay where they are: only the others are copied
+    # (a chunked container is stored unpacked: that one is copied)
+    def as_it_is(name):
+        loose = name.startswith('game/') and src.files.loose_file(name[len('game/'):])
+        with open(loose, 'rb') if loose else contextlib.nullcontext() as f:
+            return bool(loose) and not chunk.is_chunked(f.read(8))
+    originals = [n for n in on_disk.files if as_it_is(n)]
+    assert originals and len(os.listdir(spool)) == len(on_disk.files) - len(originals)
     assert dict(on_disk.files.items()) == in_memory.files
     path = os.path.join(tmp_path, 'p.fifapkg.zip')
     package.write(on_disk, path, workers=3)
