@@ -66,7 +66,7 @@ def test_details(client):
     keeper = client.get(f'/api/players/{fakegame.KEEPER}').json()
     assert keeper['glove']['code'] == fakegame.GAME_GLOVE and keeper['boot'] is None
     lg = client.get(f'/api/leagues/{fakegame.LEAGUE}').json()
-    assert lg['images'] == ['logo', 'banner'] and lg['teams'][0]['id'] == fakegame.TEAM
+    assert lg['images'] == ['logo', 'logo_dark', 'banner', 'small', 'small_dark', 'tiny'] and lg['teams'][0]['id'] == fakegame.TEAM
     assert lg['language_names']['full'] == {'eng_us': 'Test Premier Division of Nowhere'}
     assert lg['language_names']['abbr'] == {'eng_us': 'TST 1'} and lg['name_keys'][0] == 'full'
     assert lg['country_row']['id'] == 54 and lg['country_row']['name'] == 'Republic of Nowhere'

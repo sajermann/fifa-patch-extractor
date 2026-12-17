@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api } from '@/api/client'
 import { Facts, OverallBadge, RawTable, Section } from '@/components/common/detail'
 import { LanguageNames } from '@/components/common/names'
+import { LeaguePictures } from '@/components/common/leaguePictures'
 import { AdboardFiles, Crest, Flag, LeagueImage } from '@/components/common/pictures'
 import { DetailSelect, PartToggle, RowSelect, SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
 import { LoadingBlock } from '@/components/layout/LoadingBlock'
@@ -15,7 +16,7 @@ import { useToken } from '@/state/queries'
 import { BackButton, usePageLabel } from '@/lib/back'
 import { useConfederationName } from './NationsPage'
 
-const TABS = ['data', 'countries', 'teams', 'adboards', 'raw'] as const
+const TABS = ['data', 'images', 'countries', 'teams', 'adboards', 'raw'] as const
 // the name columns in the FIFA 14 Studio's order (short ones first)
 const NAME_COLUMNS = ['abbr', 'abbr15', 'full', 'trophy_abbr15', 'trophy']
 
@@ -57,6 +58,7 @@ export function LeaguePage() {
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList>
           <TabsTrigger value="data">{t('tab.data')}</TabsTrigger>
+          <TabsTrigger value="images">{t('tab.images')}</TabsTrigger>
           <TabsTrigger value="countries">{t('section.countriesCount', { count: country ? 1 : 0 })}</TabsTrigger>
           <TabsTrigger value="teams">{t('section.teamsCount', { count: data.teams.length })}</TabsTrigger>
           <TabsTrigger value="adboards">
@@ -65,7 +67,7 @@ export function LeaguePage() {
           <TabsTrigger value="raw">{t('tab.raw')}</TabsTrigger>
         </TabsList>
         <TabsContent value="data" className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="grid shrink-0 gap-4 lg:grid-cols-2">
+          <div className="shrink-0">
             <Section title={t('section.details')}>
               <Facts
                 items={[
@@ -76,18 +78,13 @@ export function LeaguePage() {
                 ]}
               />
             </Section>
-            <Section title={t('section.images')}>
-              <Facts
-                items={[
-                  [t('leagues.logo'), <LeagueImage key="l" id={id} size={256} available={data.images.includes('logo')} className="size-24" />],
-                  [t('leagues.banner'), data.images.includes('banner') ? <LeagueImage key="b" id={id} kind="banner" className="h-16" /> : '—'],
-                ]}
-              />
-            </Section>
           </div>
           <Section scroll title={t('section.names')} className="min-h-48 flex-1">
             <LanguageNames columns={NAME_COLUMNS} prefix="leagueName" names={data.language_names} />
           </Section>
+        </TabsContent>
+        <TabsContent value="images" className="min-h-0 flex-1 overflow-auto">
+          <LeaguePictures id={id} images={data.images} />
         </TabsContent>
         <TabsContent value="countries" className="flex min-h-0 flex-1 flex-col">
           <Section scroll title={t('section.countriesCount', { count: country ? 1 : 0 })} className="min-h-0 flex-1">

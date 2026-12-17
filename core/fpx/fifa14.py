@@ -60,7 +60,19 @@ CREST = 'data/ui/imgassets/crest/l{}.dds'
 CROWD_FLAG = 'data/sceneassets/flag/flag_{}.rx3'
 CROWD_BANNER = 'data/sceneassets/banner/banner_{}.rx3'
 PHOTO = 'data/ui/imgassets/heads/p{}.dds'
-LEAGUE_IMAGES = {'logo': 'data/ui/imgassets/league/l{}.dds', 'banner': 'data/ui/imgassets/league512x128/l{}.dds'}
+# every picture of a league the game reads, by kind: the logo (Kick-off), the wide banner, a small logo and a tiny one
+# (a strip), each with a version for dark backgrounds (`_dark`)
+LEAGUE_IMAGES = {
+    'logo': 'data/ui/imgassets/league/l{}.dds',
+    'logo_dark': 'data/ui/imgassets/league/dark/l{}.dds',
+    'banner': 'data/ui/imgassets/league512x128/l{}.dds',
+    'banner_dark': 'data/ui/imgassets/league512x128/dark/l{}.dds',
+    'small': 'data/ui/imgassets/leaguelogos_sm/l{}.dds',
+    'small_dark': 'data/ui/imgassets/leaguelogos_sm/dark/l{}.dds',
+    'tiny': 'data/ui/imgassets/leaguelogos_tiny/l{}.dds',
+    'tiny_dark': 'data/ui/imgassets/leaguelogos_tiny/dark/l{}.dds',
+}
+DARK = '_dark'  # suffix of a picture's version for dark backgrounds
 FLAG_FOLDERS = re.compile(r'data/ui/imgassets/flags(\d+)x(\d+)/')
 # every file the game draws a country's flag with (three small Apt screens and plain DDS files)
 FLAG_FILES = ('data/ui/artassets/cardflags/{}.big', 'data/ui/artassets/countryflags/f_{}.big',

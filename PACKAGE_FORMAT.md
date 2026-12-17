@@ -8,7 +8,7 @@ imports a package decides how to use each value (convert codes, clean names, res
 
 ```
 package.json                       the manifest (below)
-leagues/<id>/logo.png, banner.png  league pictures, decoded
+leagues/<id>/<kind>.png            league pictures, decoded (kinds below: logo.png, banner.png, small.png...)
 leagues/<id>/adboards/<stadium>_<variant>.png             advertising boards of the league, decoded
 leagues/<id>/dressings/<stadium>.png                      stadium dressings of the league, decoded
 teams/<id>/crest.png               crest, decoded (crest-no-background.png when asked)
@@ -76,7 +76,7 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 | `names` | every name the game has: `database` (the `leagues` row), `full`, `abbr15`, `abbr`, `trophy`, `trophy_abbr15` (language database; missing ones left out) |
 | `level`, `country_nation_id` | from the `leagues` row |
 | `team_ids` | every team of the league in the source (not only the exported ones) |
-| `images` | `{logo, banner}` → `{image, source_path, original?}` |
+| `images` | `{kind: {image, source_path, original?}}`, only the kinds the source game has: `logo` (`league/l<id>.dds`, 256x256), `banner` (`league512x128`, 512x128), `small` (`leaguelogos_sm`, 256x256), `tiny` (`leaguelogos_tiny`, 256x64), each with `<kind>_dark` (the `dark/` folder: the version for dark backgrounds). A `_dark` picture equal to its light one is left out: the importer uses the light one |
 | `adboards[]` | `{image, source_path, original?, stadium, variant}`: the board files a patch's stadium script names after a tournament id equal to the league's id, for any team (`specificadboard_0_<league>_<stadium>_<variant>.rx3`; `stadium` null = any). Empty in the clean game (it picks its boards from a table of its executable) |
 | `dressings[]` | `{image, source_path, original?, stadium}`: the dressing files a patch's stadium script names after a tournament id equal to the league's id, for any team (`specifictournament_0_<league>_<stadium>.rx3`; `stadium` null = any): the picture of the stadium's "tournament" part (banners on the stands). Empty in the clean game (it takes `tournament_<competition>_0.rx3`) |
 | `raw` | rows with this `leagueid` (`leagues`, `leagueteamlinks`, ...) |

@@ -302,6 +302,10 @@ def build(root):
     _dds(os.path.join(img, 'crest', f'l{TEAM}.dds'), (64, 64), (200, 10, 20, 255))
     _dds(os.path.join(img, 'league', f'l{LEAGUE}.dds'), (64, 64), (0, 100, 0, 255))
     _dds(os.path.join(img, 'league512x128', f'l{LEAGUE}.dds'), (128, 32), (0, 100, 0, 255))
+    _dds(os.path.join(img, 'league', 'dark', f'l{LEAGUE}.dds'), (64, 64), (0, 100, 0, 255))  # the light one's
+    _dds(os.path.join(img, 'leaguelogos_sm', f'l{LEAGUE}.dds'), (64, 64), (0, 120, 0, 255))
+    _dds(os.path.join(img, 'leaguelogos_sm', 'dark', f'l{LEAGUE}.dds'), (64, 64), (200, 220, 200, 255))  # its own
+    _dds(os.path.join(img, 'leaguelogos_tiny', f'l{LEAGUE}.dds'), (64, 16), (0, 140, 0, 255))
     _dds(os.path.join(img, 'heads', f'p{STAR}.dds'), (32, 32), (180, 140, 100, 255))
     for kind, color in ((0, (200, 10, 20)), (1, (250, 250, 250)), (2, (20, 20, 20))):
         path = os.path.join(data, 'sceneassets', 'kit', f'kit_{TEAM}_{kind}_0.rx3')

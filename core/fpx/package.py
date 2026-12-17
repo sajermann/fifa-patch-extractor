@@ -400,6 +400,11 @@ class _Builder:
             pic = self._picture(path, f'leagues/{lid}/{kind}.png', f'league {lid} {kind}')
             if pic:
                 pictures[kind] = pic
+        for kind in [k for k in pictures if k.endswith(fifa14.DARK)]:
+            light = pictures.get(kind[:-len(fifa14.DARK)])
+            # the same picture as its light version: left out (it is the light one, whoever imports it)
+            if light and self.files[light['image']] == self.files[pictures[kind]['image']]:
+                del self.files[pictures.pop(kind)['image']]
         return {
             'source_id': lid,
             'names': self.src.league_all_names(lid),

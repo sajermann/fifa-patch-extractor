@@ -147,6 +147,17 @@ export function Photo({
   );
 }
 
+/** A league picture of the game (fpx.fifa14.LEAGUE_IMAGES). */
+export type LeagueImageKind =
+  | "logo"
+  | "logo_dark"
+  | "banner"
+  | "banner_dark"
+  | "small"
+  | "small_dark"
+  | "tiny"
+  | "tiny_dark";
+
 export function LeagueImage({
   id,
   kind = "logo",
@@ -155,7 +166,7 @@ export function LeagueImage({
   available,
 }: {
   id: number;
-  kind?: "logo" | "banner";
+  kind?: LeagueImageKind;
   size?: number;
   className?: string;
   available?: boolean;

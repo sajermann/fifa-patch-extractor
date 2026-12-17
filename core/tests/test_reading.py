@@ -40,7 +40,7 @@ def test_assets(game):
     src = Fifa14Source(game)
     assert src.crest_path(fakegame.TEAM) == f'data/ui/imgassets/crest/l{fakegame.TEAM}.dds'
     assert src.photo_path(fakegame.STAR) and src.photo_path(fakegame.KEEPER) is None
-    assert set(src.league_image_paths(fakegame.LEAGUE)) == {'logo', 'banner'}
+    assert set(src.league_image_paths(fakegame.LEAGUE)) == {'logo', 'logo_dark', 'banner', 'small', 'small_dark', 'tiny'}
     assert src.league_image_paths(fakegame.PLAIN_LEAGUE) == {}
     assert list(src.kit_paths(fakegame.TEAM)) == [0, 1, 2]
     assert set(src.current_kits(fakegame.TEAM)) == {0, 1, 2}

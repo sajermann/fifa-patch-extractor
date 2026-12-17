@@ -32,7 +32,10 @@ def test_league_team_players(src):
     league, = m['leagues']
     assert league['source_id'] == fakegame.LEAGUE and league['country_nation_id'] == 54
     assert league['names']['full'] == 'Test Premier Division of Nowhere'
-    assert set(league['images']) == {'logo', 'banner'}
+    # a dark picture equal to its light one is left out; a different one goes
+    assert set(league['images']) == {'logo', 'banner', 'small', 'small_dark', 'tiny'}
+    assert all(league['images'][k]['image'] in pkg.files for k in league['images'])
+    assert f'leagues/{fakegame.LEAGUE}/logo_dark.png' not in pkg.files
     assert league['raw']['leagues'][0]['leaguename'] == 'Test League (1)'
     team, = m['teams']
     assert team['names']['abbr3'] == 'TAT' and team['league_ids'] == [fakegame.LEAGUE]
