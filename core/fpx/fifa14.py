@@ -8,7 +8,7 @@ import re
 import threading
 from functools import cached_property
 
-from . import chunk, rendercdb, t3db
+from . import chants, chunk, rendercdb, t3db
 from .gamefs import DATABASE, GameFiles
 
 GAME = 'fifa14'
@@ -229,6 +229,13 @@ class Fifa14Source:
 
     def rows(self, table: str) -> list[dict]:
         return self.tables.get(table, {}).get('rows', [])
+
+    @cached_property
+    def _chant_catalog(self) -> dict[int, dict[str, chants.Chant]]:
+        return chants.catalog(self.files)
+
+    def team_chants(self, tid: int) -> dict[str, chants.Chant]:
+        return self._chant_catalog.get(tid, {})
 
     def _index(self):
         self._lookups: dict = {}

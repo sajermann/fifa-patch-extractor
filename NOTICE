@@ -20,3 +20,8 @@ Additional terms (GNU GPL version 3, section 7(b)):
 This project is an independent fan-made tool. It is not affiliated with, sponsored or endorsed by Electronic Arts or
 FIFA; "FIFA" and "EA SPORTS" are trademarks of their respective owners. It contains no game files: it only reads the
 installation the user provides.
+
+Windows audio previews use the separately executed vgmstream CLI and its upstream runtime libraries.
+The official r2168 Windows release and its corresponding source are available at
+https://github.com/vgmstream/vgmstream/releases/tag/r2168. The included audio_decoder/COPYING
+contains the vgmstream copyright and license.

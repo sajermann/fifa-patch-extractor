@@ -6,6 +6,7 @@ Paths are game paths: relative to the game folder (the one with the .big files),
 """
 import os
 import re
+from contextlib import contextmanager
 
 from . import chunk
 from .big import BigArchive, BigError, normalize
@@ -52,13 +53,13 @@ class GameFiles:
                 self.skipped.append(f'{os.path.basename(path)}: {e}')
 
     def _index_loose(self) -> dict[str, str]:
-        """game path -> file on disk, for every loose file under data/."""
+        """game path -> file on disk, for loose data and audio assets."""
         out = {}
-        data = os.path.join(self.root, 'data')
-        for folder, _, files in os.walk(data):
-            for name in files:
-                full = os.path.join(folder, name)
-                out[normalize(os.path.relpath(full, self.root))] = full
+        for directory in ('data', 'audiodata'):
+            for folder, _, files in os.walk(os.path.join(self.root, directory)):
+                for name in files:
+                    full = os.path.join(folder, name)
+                    out[normalize(os.path.relpath(full, self.root))] = full
         return out
 
     def _archive_paths(self) -> list[str]:
@@ -98,6 +99,21 @@ class GameFiles:
 
     def exists(self, path: str) -> bool:
         return self.where(path) is not None
+
+    @contextmanager
+    def open_raw(self, path: str):
+        """Open the stored entry as (file, offset, size), without loading it or the surrounding archive."""
+        key = normalize(path)
+        if loose := self._loose.get(key):
+            with open(loose, 'rb') as f:
+                yield f, 0, os.fstat(f.fileno()).st_size
+            return
+        for archive in self.archives:
+            if (entry := archive.entries.get(key)) is not None:
+                with open(archive.path, 'rb') as f:
+                    yield f, *entry
+                return
+        raise FileNotFoundError(path)
 
     def read(self, path: str) -> bytes | None:
         """The file as the game reads it (chunked containers unpacked), or None when no source has it.

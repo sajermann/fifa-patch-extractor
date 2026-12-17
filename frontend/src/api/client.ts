@@ -135,3 +135,5 @@ export const api = {
 }
 
 export const exportUrl = (name: string) => `/api/exports/${encodeURIComponent(name)}`
+export const chantAudioUrl = (team: number, id: string, token: string) =>
+  `/api/teams/${team}/chants/${encodeURIComponent(id)}/audio${query({ v: token })}`

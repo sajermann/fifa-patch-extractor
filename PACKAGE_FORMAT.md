@@ -15,6 +15,7 @@ teams/<id>/crest.png               crest, decoded (crest-no-background.png when 
 teams/<id>/kits/<type>/jersey.png  kit textures, decoded (shorts.png beside it)
 teams/<id>/crowd/flag_<n>.png      the crowd's big flags, decoded (n = 0-3); banner.png = the big banner of the stands
 teams/<id>/adboards/<tournament>_<stadium>_<variant>.png  advertising boards of the team, decoded
+teams/<id>/chants/<id>.sps         selected crowd recordings in their source format
 teams/<id>/dressings/<tournament>_<stadium>.png          stadium dressings of the team, decoded
 players/<id>/photo.png             player photo, decoded
 nations/<id>/flag.png              flag, decoded
@@ -98,6 +99,7 @@ out. Missing in packages made before it: read `names` (one language, `source.lan
 | `stadium_ids`, `stadium_custom_name` | stadiums of the team in the source (`teamstadiumlinks`) and the name it gives its stadium (`stadiumassignments`), or null |
 | `captain_id`, `takers` | ids as in the database (`penalty`, `free_kick`, `long_free_kick`, `left_corner`, `right_corner`); they may point to players that are not in the package |
 | `crowd` | `{flags?: {images: [4 zip paths], source_path, original?}, banner?: {image, source_path, original?}}` or null: the crowd's big flags (`flag_<id>.rx3`, one picture per flag) and the big banner of the stands (`banner_<id>.rx3`); only what the source game has |
+| `chants[]?` | The team's selected recordings, each with `id`, `name` (null when the original label is unavailable), `sample_id`, `audio` (SPS member in the zip), `source_path` (SBS bank), `source_offset` (byte offset in that bank) and `uses` (each with `group`, `group_key`, `parameter_key`, `event_ids`, `dataset_id`, `row`). The team `source_id` is the source `sfx_team_id`. The recording itself is always included when selected, regardless of `includes_originals`. An omitted field or an empty array means no chants in the package. |
 | `raw` | rows with this `teamid` (only the exported `teamplayerlinks`) + every `teamkits` row of the team |
 
 The fonts, colors, `name_layout` and `collar` of a kit are the ones its source game **shows**. In the clean game that

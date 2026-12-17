@@ -19,10 +19,10 @@ import zlib
 from collections import deque
 from collections.abc import MutableMapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from urllib.parse import urlsplit
 
-from . import equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, rx3
+from . import chants, equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, rx3
 
 FORMAT = 'fifa-patch-package'
 FORMAT_VERSION = 1
@@ -38,6 +38,7 @@ class TeamPick:
     stadium: bool = True
     ball: bool = True
     adboards: bool = True
+    chants: list[str] = field(default_factory=list)  # recording ids picked for this team
 
 
 @dataclass
@@ -518,7 +519,30 @@ class _Builder:
             out[key] = entry
         return out or None
 
-    def team(self, tid: int, pick: TeamPick) -> dict | None:
+    def _chants(self, tid: int, picked: list[str], prog: _Progress) -> list[dict]:
+        out = []
+        if not picked:
+            return out
+        available = self.src.team_chants(tid)
+        for key in dict.fromkeys(picked):
+            prog.check()
+            chant = available.get(key)
+            if chant is None:
+                self.warnings.append(f'team {tid} chant {key}: not in the source')
+                continue
+            try:
+                audio = chants.read_sps(self.src.files, chant)
+            except (OSError, chants.ChantError) as error:
+                self.warnings.append(f'team {tid} chant {key}: {error}')
+                continue
+            name = f'teams/{tid}/chants/{chant.id}.sps'
+            self.files[name] = audio
+            out.append({'id': chant.id, 'name': chant.name, 'sample_id': chant.sample_id, 'audio': name,
+                        'source_path': chant.source_path, 'source_offset': chant.offset,
+                        'uses': [asdict(use) for use in chant.uses]})
+        return out
+
+    def team(self, tid: int, pick: TeamPick, prog: _Progress) -> dict | None:
         row = self.src.teams.get(tid)
         if row is None:
             self.warnings.append(f'team {tid}: not in the database')
@@ -582,6 +606,7 @@ class _Builder:
             if self.opt.include_adboards and pick.adboards else [],
             'dressings': self._dressings(self.src.team_dressings(tid), f'teams/{tid}', f'team {tid} dressing',
                                          ('tournament', 'stadium')),
+            'chants': self._chants(tid, pick.chants, prog),
             'raw': raw,
         }
 
@@ -815,7 +840,7 @@ class _Builder:
         try:
             leagues = self._run(prog, pool, 'leagues', 'league', league_ids, self.league)
             picks = self.sel.teams
-            teams = self._run(prog, pool, 'teams', 'team', list(picks), lambda tid: self.team(tid, picks[tid]))
+            teams = self._run(prog, pool, 'teams', 'team', list(picks), lambda tid: self.team(tid, picks[tid], prog))
             rosters = {t['source_id']: {r['player_id'] for r in t['roster']} for t in teams}
             players = self._run(prog, pool, 'players', 'player', player_ids, lambda pid: self.player(pid, rosters))
             generic = self.generic_parts()

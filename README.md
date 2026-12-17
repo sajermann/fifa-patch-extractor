@@ -78,6 +78,10 @@ start.bat
 or by hand: `python -m fpxapi` in `backend/` (API on http://localhost:8772) and `npm run dev` in `frontend/`
 (http://localhost:5176).
 
+`start.bat` prepares the Windows audio preview decoder on the first run. For manual development setup, run
+`python tools/prepare_audio_decoder.py` from the repository root. Exporting selected chants works independently
+of the preview decoder.
+
 - `core/fpx/` — reading the game (no web): `gamefs` (loose files + BIG archives), `chunk`, `big`, `t3db` (database),
   `rx3`, `images`, `kitfonts`, `fifa14` (where everything lives in FIFA 14) and `package` (the export).
 - `backend/fpxapi/` — FastAPI: lists, details, pictures, basket, saved selections, export jobs.

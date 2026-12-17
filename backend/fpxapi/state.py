@@ -112,7 +112,7 @@ class SourceHolder:
 # ---- the export basket ------------------------------------------------------------------------------------------
 
 def empty_basket() -> dict:
-    """nations: [ids]; leagues: [ids]; teams: {"<id>": {"players": [ids], "crest_no_background": bool}}; players:
+    """nations: [ids]; leagues: [ids]; teams: {"<id>": {"players": [ids], "crest_no_background": bool, "chants": [ids]}}; players:
     [ids] that go without a team; stadiums: [ids] picked on their own; adboards: [board file names] picked on their
     own; boots, gloves, balls: [codes] picked on their own; off: the parts left out of a team, league or player
     (see tree.py); form: the export screen's fields."""
@@ -138,8 +138,11 @@ class Basket:
             if isinstance(teams, dict):
                 for k, v in teams.items():
                     if str(k).isdigit() and isinstance(v, dict):
+                        chants = v.get('chants', [])
                         out['teams'][str(k)] = {'players': [i for i in v.get('players', []) if isinstance(i, int)],
-                                                'crest_no_background': bool(v.get('crest_no_background'))}
+                                                'crest_no_background': bool(v.get('crest_no_background')),
+                                                'chants': [c for c in chants if isinstance(c, str)]
+                                                if isinstance(chants, list) else []}
             out['players'] = [i for i in data.get('players', []) if isinstance(i, int)]
             out['stadiums'] = [i for i in data.get('stadiums', []) if isinstance(i, int)]  # missing in older baskets
             out['adboards'] = [i for i in data.get('adboards', []) if isinstance(i, str)]  # missing in older baskets
@@ -312,6 +315,7 @@ class Basket:
             nations=list(self.data['nations']),
             leagues=list(self.data['leagues']),
             teams={int(k): package.TeamPick(list(v['players']), v['crest_no_background'],
+                                            chants=list(v.get('chants', [])),
                                             **{p: p not in off.get(f'team:{k}', []) for p in tree.TEAM_PARTS})
                    for k, v in self.data['teams'].items()},
             league_no_adboards=[int(k[7:]) for k, v in off.items() if k.startswith('league:') and 'adboards' in v],

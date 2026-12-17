@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Check, ChevronDown, ChevronRight, Folder, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
+import { AudioLines, Building2, Check, ChevronDown, ChevronRight, Folder, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from '@/lib/notify'
 import {
@@ -86,6 +86,10 @@ function nodeName(n: TreeNode, t: T): string {
     case 'adboards':
     case 'leagueboards':
       return t('tree.adboards')
+    case 'chants':
+      return t('chants.title')
+    case 'chant':
+      return n.name ?? t('chants.unnamed', { code: n.code ?? String(n.id) })
     case 'group':
       return t(`tree.group.${n.id}` as MessageKey)
     case 'gear':
@@ -104,6 +108,7 @@ function NodePicture({ n }: { n: TreeNode }) {
   if (n.kind === 'league') return <LeagueImage id={id} size={32} className={box} />
   if (n.kind === 'team') return <Crest id={id} size={32} className={box} />
   if (n.kind === 'player') return <Photo id={id} size={32} className={cn(box, 'rounded-full')} />
+  if (n.kind === 'chant' || n.kind === 'chants') return <AudioLines className="size-4 shrink-0 text-muted-foreground" />
   if (n.code && (GEAR_LIST[n.kind] || n.kind === 'gear')) {
     const list = n.kind === 'gear' ? String(n.key.split(':')[1]) : GEAR_LIST[n.kind]
     return <EquipmentImage kind={list} code={n.code} size={64} className={box} />
@@ -121,11 +126,12 @@ const KIND_BADGE: Record<string, [MessageKey, string]> = {
   stadium: ['tree.kind.stadium', 'bg-orange-500/15 text-orange-700 dark:text-orange-300'],
   ball: ['tree.kind.ball', 'bg-rose-500/15 text-rose-700 dark:text-rose-300'],
   adboards: ['tree.kind.adboards', 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'],
+  chant: ['tree.kind.chant', 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'],
   boot: ['tree.kind.boot', 'bg-lime-500/15 text-lime-700 dark:text-lime-300'],
   glove: ['tree.kind.glove', 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300'],
   group: ['tree.kind.group', 'bg-muted text-muted-foreground'],
 }
-const BADGE_OF: Record<string, string> = { onestadium: 'stadium', leagueboards: 'adboards', adboard: 'adboards' }
+const BADGE_OF: Record<string, string> = { onestadium: 'stadium', leagueboards: 'adboards', adboard: 'adboards', chants: 'chant' }
 
 function KindBadge({ n }: { n: TreeNode }) {
   const { t } = useI18n()
@@ -187,7 +193,7 @@ function TreeRow({ node, depth, defaultOpen = false }: { node: TreeNode; depth: 
   const [open, setOpen] = useState(defaultOpen)
   const op = useTreeOp()
   const hasInside = !!node.count
-  const canAlone = hasInside && node.kind !== 'group' && node.kind !== 'root'
+  const canAlone = hasInside && !['group', 'root', 'chants'].includes(node.kind)
   const toggle = () => void op.set(node.key, node.state === 'full' ? 'none' : 'all').catch(() => {})
   return (
     <>

@@ -242,6 +242,48 @@ def test_export(client):
     assert client.delete(f'/api/exports/{result["name"]}').status_code == 200
 
 
+def test_selected_chant_survives_saved_selection_and_exports_on_its_own(client, monkeypatch):
+    from fpx.chants import Chant, ChantUse
+    from fpxapi import main
+
+    tid = fakegame.TEAM
+    source_path = 'audiodata/chants/chants/example.sbs'
+    use = ChantUse('TEAM_HIGH', 1, 2, (103,), 3, 0)
+    first = Chant('example-00000020', 'First recording', 21, source_path, 32, [use])
+    second = Chant('example-00000040', 'Second recording', 22, source_path, 64, [use])
+    monkeypatch.setattr(main.source.src, '_chant_catalog', {tid: {c.id: c for c in (first, second)}}, raising=False)
+    monkeypatch.setattr(main.package.chants, 'read_sps', lambda files, chant: bytes([chant.sample_id]))
+
+    key = f'chant:{tid}:{second.id}'
+    assert client.post('/api/basket', json={'op': 'tree', 'args': {'key': key, 'mode': 'all'}}).status_code == 200
+    sid = client.post('/api/selections', json={'name': 'One chant'}).json()['id']
+    client.post('/api/basket', json={'op': 'clear'})
+    assert client.post(f'/api/selections/{sid}/load').status_code == 200
+    state = client.get('/api/tree', params={'key': f'chants:{tid}'}).json()
+    assert state['node']['state'] == 'part'
+    assert [(c['name'], c['state']) for c in state['children']] == [(first.name, 'none'), (second.name, 'full')]
+
+    group = f'chants:{tid}'
+    for mode, expected in [('all', 'full'), ('none', 'none')]:
+        assert client.post('/api/basket', json={'op': 'tree', 'args': {'key': group, 'mode': mode}}).status_code == 200
+        state = client.get('/api/tree', params={'key': group}).json()
+        assert state['node']['state'] == expected
+        assert all(c['state'] == expected for c in state['children'])
+    client.post('/api/basket', json={'op': 'tree', 'args': {'key': key, 'mode': 'all'}})
+
+    client.post('/api/basket', json={'op': 'set_form', 'args': {'patch_name': 'One chant', 'include_originals': False}})
+    path = f"/api/export/{client.post('/api/export').json()['id']}"
+    wait(lambda: client.get(path).json()['state'] != 'running')
+    job = client.get(path).json()
+    assert job['state'] == 'done', job['error']
+    with zipfile.ZipFile(os.path.join(os.environ['FPX_DATA_DIR'], 'exports', job['result']['name'])) as z:
+        team, = json.loads(z.read('package.json'))['teams']
+        chant, = team['chants']
+        assert (chant['id'], chant['uses'][0]['group'], team['roster']) == (second.id, use.group, [])
+        assert [p for p in z.namelist() if p.endswith('.sps')] == [chant['audio']]
+        assert z.read(chant['audio']) == bytes([second.sample_id])
+
+
 def test_adboards(client):
     r = client.get('/api/adboards').json()
     assert [b['id'] for b in r['items']] == ['adboard_3_0', f'specificadboard_0_{fakegame.LEAGUE}_0_0',

@@ -338,10 +338,20 @@ export interface TeamDetail extends TeamRow {
   raw: Raw
   /** board files a patch names after the team (file names) */
   adboards: string[]
+  chants: TeamChant[]
+  chant_preview: boolean
   /** the team's ball (teams.balltype), null = none */
   ball: { code: number; name: string | null } | null
   /** the team's parts in the basket: full = they go, none = left out, null = the team has none */
   basket_parts: Record<'stadium' | 'ball' | 'adboards', TreeState | null>
+}
+
+export interface TeamChant {
+  id: string
+  name: string | null
+  sample_id: number
+  groups: string[]
+  state: TreeState
 }
 
 export interface PlayerTeamLink {

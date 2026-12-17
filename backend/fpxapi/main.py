@@ -19,7 +19,7 @@ from . import settings  # noqa: I001 - first: it puts the core folder on the pat
 from fpx import (equipment, fifa14, images, kitfonts, kitlook, kitprint, package, preview, rx3, stadium3d,  # noqa: E402
                  workers)
 
-from . import dialogs, tree, views  # noqa: E402
+from . import chant_preview, dialogs, tree, views  # noqa: E402
 from .state import Basket, Exports, Selections, SourceHolder
 
 log = logging.getLogger('fpxapi')
@@ -565,14 +565,38 @@ def team_detail(tid: int):
         'tactics': {k: row.get(k) for k in fifa14.TACTICS if k in row},
         'stadiums': [x for x in (idx.stadium(sid) for sid in src.team_stadiums.get(tid, [])) if x],
         'stadium_custom_name': src.stadium_custom_names.get(tid),
-        # the Others tab: the board files a patch names after the team and its ball
+        # the Others tab
         'adboards': [_board_name(b) for b in src.team_adboards(tid)],
         'ball': ({'code': ball, 'name': (idx.equipment['balls'].get(ball) or {}).get('name')}
                  if (ball := t.ball_code(tid)) else None),
+        'chants': [{'id': chant.id, 'name': chant.name, 'sample_id': chant.sample_id,
+                    'groups': list(dict.fromkeys(use.group for use in chant.uses)),
+                    'state': t.state(f'chant:{tid}:{chant.id}')}
+                   for chant in src.team_chants(tid).values()],
+        'chant_preview': chant_preview.decoder() is not None,
         # the team's parts in the basket (the selection tree's nodes): full | none, or None = the team has none
         'basket_parts': {p: t.state(f'{p}:{tid}') if p in t.team_parts(tid) else None for p in tree.TEAM_PARTS},
         'raw': _raw(row),
     }
+
+
+@app.get('/api/teams/{tid}/chants/{chant_id}/audio')
+def chant_audio(tid: int, chant_id: str):
+    src, idx = ready()
+    chant = src.team_chants(tid).get(chant_id) if tid in idx.teams else None
+    if chant is None:
+        raise ApiError(404, 'not_found')
+    exe = chant_preview.decoder()
+    if not exe:
+        raise ApiError(503, 'chant_decoder_missing')
+    try:
+        wav = chant_preview.wav_file(exe, src.files, chant)
+    except chant_preview.PreviewError as error:
+        raise ApiError(422, 'chant_preview_failed', str(error))
+    except OSError as error:
+        log.warning('Cannot prepare chant %s: %s', chant.id, error)
+        raise ApiError(422, 'chant_preview_failed', type(error).__name__)
+    return FileResponse(wav, media_type='audio/wav')
 
 
 @app.get('/api/players/{pid}')

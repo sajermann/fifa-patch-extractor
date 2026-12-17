@@ -5,6 +5,7 @@ rem   [front] Vite dev server on http://localhost:5176 (proxies /api to 8772), o
 rem Ctrl+C stops both.
 cd /d "%~dp0backend"
 python -c "import fastapi, uvicorn, PIL, numpy" 2>nul || python -m pip install -r requirements.txt
+python "..\tools\prepare_audio_decoder.py"
 if not exist "%~dp0frontend\node_modules\.bin\concurrently.cmd" (
   pushd "%~dp0frontend"
   call npm install

@@ -16,6 +16,7 @@
 *.zip
 
 # Tooling
+/tools/audio_decoder/
 node_modules/
 __pycache__/
 *.pyc

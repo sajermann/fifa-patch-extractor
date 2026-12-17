@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { api } from '@/api/client'
+import { api, chantAudioUrl } from '@/api/client'
 import type { KitInfo, RGB, RosterRow, StadiumInfo, TeamDetail } from '@/api/types'
 import { Badge, BasketCheck, ColorValue, Facts, FieldRows, FillScroll, OverallBadge, RawTable, Section, ValueBar } from '@/components/common/detail'
 import { AdboardFiles, ColorDot, Crest, CrowdImage, EquipmentImage, KitImage, LeagueImage, Photo } from '@/components/common/pictures'
@@ -117,7 +117,6 @@ export function TeamPage() {
         <TabsContent value="stadium">
           <Stadiums data={data} />
         </TabsContent>
-        {/* what else the team takes into its matches: its advertising board and its ball (as the FIFA 14 Studio) */}
         <TabsContent value="other">
           <OtherTab data={data} />
         </TabsContent>
@@ -694,8 +693,6 @@ function Stadiums({ data }: { data: TeamDetail }) {
   )
 }
 
-/** The Others tab (as the FIFA 14 Studio's): the board files a patch names after the team and the team's ball, each
- * with whether it goes in the package. */
 function OtherTab({ data }: { data: TeamDetail }) {
   const { t } = useI18n()
   return (
@@ -726,6 +723,64 @@ function OtherTab({ data }: { data: TeamDetail }) {
           <p className="text-sm text-muted-foreground">{t('teamBall.none')}</p>
         )}
       </Section>
+      <TeamChants data={data} />
     </div>
+  )
+}
+
+function TeamChants({ data }: { data: TeamDetail }) {
+  const { t } = useI18n()
+  const token = useToken()
+  const selected = data.chants.filter((chant) => chant.state === 'full').length
+  const state = selected === 0 ? 'none' : selected === data.chants.length ? 'full' : 'part'
+  return (
+    <Section
+      title={t('chants.title')}
+      className="lg:col-span-2"
+      action={data.chants.length > 0 && (
+        <PartToggle nodeKey={`chants:${data.id}`} state={state} label={t('chants.selectAll')} />
+      )}
+    >
+      {data.chants.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('chants.none')}</p>
+      ) : (
+        <>
+          {!data.chant_preview && <p className="mb-3 text-sm text-muted-foreground">{t('chants.noDecoder')}</p>}
+          <ul className="divide-y rounded-lg border">
+            {data.chants.map((chant) => {
+              const name = chant.name ?? t('chants.unnamed', { code: chant.sample_id })
+              const groups = chant.groups.map((group) => {
+                const key = `chants.group.${group}`
+                return hasMessage(key) ? t(key as MessageKey) : group
+              })
+              return (
+                <li key={chant.id} className="grid items-center gap-x-4 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_auto]">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-medium">{name}</p>
+                    <p className="text-xs text-muted-foreground">{groups.join(' · ')}</p>
+                  </div>
+                  <div>
+                    {data.chant_preview && <ChantPlayer key={token} src={chantAudioUrl(data.id, chant.id, token)} name={name} />}
+                  </div>
+                  <PartToggle nodeKey={`chant:${data.id}:${chant.id}`} state={chant.state} label={t('part.inPackage')} />
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </Section>
+  )
+}
+
+function ChantPlayer({ src, name }: { src: string; name: string }) {
+  const { t } = useI18n()
+  const [failed, setFailed] = useState(false)
+  return (
+    <>
+      <audio controls preload="none" src={src} aria-label={t('chants.play', { name })}
+        onError={() => setFailed(true)} onCanPlay={() => setFailed(false)} className="h-9 w-full" />
+      {failed && <p role="status" className="mt-1 text-xs text-destructive">{t('chants.playFailed')}</p>}
+    </>
   )
 }

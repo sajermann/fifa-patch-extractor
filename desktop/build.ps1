@@ -24,6 +24,7 @@ Run npm @('run', 'build')
 Pop-Location
 
 Push-Location "$root\backend"
+Run $Python @('../tools/prepare_audio_decoder.py')
 Run $Python @('-m', 'PyInstaller', '--noconfirm', 'fpx-backend.spec')
 Pop-Location
 

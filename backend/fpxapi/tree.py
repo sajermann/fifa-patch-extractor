@@ -6,6 +6,8 @@ Node keys (ids of the loaded game):
   team:<id>            its stadium, ball and board files (parts) and its roster
   player:<team>:<id>   a player of a team's roster (team 0 = a player that goes without a team); its boot and glove
   stadium:<team> ball:<team> adboards:<team>   parts of a team
+  chants:<team>         the team's chant recordings
+  chant:<team>:<id>     one recording picked for that team
   leagueboards:<id>    the board files of a league
   boot:<team>:<player> glove:<team>:<player>   parts of a player
   onestadium:<id> adboard:<file name> gear:<boots|gloves|balls>:<code>   items picked on their own
@@ -44,9 +46,14 @@ def parse(key: str) -> tuple[str, list]:
         if lst in ('boots', 'gloves', 'balls') and code.isdigit():
             return kind, [lst, int(code)]
         raise ValueError(key)
+    if kind == 'chant':
+        team, _, chant = rest.partition(':')
+        if team.isdigit() and chant and ':' not in chant:
+            return kind, [int(team), chant]
+        raise ValueError(key)
     parts = rest.split(':')
     size = {'nation': 1, 'league': 1, 'team': 1, 'stadium': 1, 'ball': 1, 'adboards': 1, 'leagueboards': 1,
-            'onestadium': 1, 'player': 2, 'boot': 2, 'glove': 2}.get(kind)
+            'chants': 1, 'onestadium': 1, 'player': 2, 'boot': 2, 'glove': 2}.get(kind)
     if size is None or len(parts) != size or not all(p.isdigit() for p in parts):
         raise ValueError(key)
     return kind, [int(p) for p in parts]
@@ -108,7 +115,12 @@ class Tree:
             return boards + [f'team:{tid}' for tid in self.src.league_teams.get(lid, []) if tid in self.src.teams]
         if kind == 'team':
             tid = ids[0]
-            return [f'{p}:{tid}' for p in self.team_parts(tid)] + [f'player:{tid}:{pid}' for pid in self.roster(tid)]
+            parts = [f'{p}:{tid}' for p in self.team_parts(tid)]
+            if self.src.team_chants(tid):
+                parts.append(f'chants:{tid}')
+            return parts + [f'player:{tid}:{pid}' for pid in self.roster(tid)]
+        if kind == 'chants':
+            return [f'chant:{ids[0]}:{chant}' for chant in self.src.team_chants(ids[0])]
         if kind == 'player':
             tid, pid = ids
             return [f'{k}:{tid}:{pid}' for k in PLAYER_PARTS if self.gear_code(k, pid)]
@@ -150,6 +162,8 @@ class Tree:
             return self.has_player(*ids)
         if kind in TEAM_PARTS:
             return self.team(ids[0]) is not None and kind not in self.off(f'team:{ids[0]}')
+        if kind == 'chant':
+            return ids[1] in (self.team(ids[0]) or {}).get('chants', [])
         if kind == 'leagueboards':
             return ids[0] in self.d['leagues'] and 'adboards' not in self.off(f'league:{ids[0]}')
         if kind in PLAYER_PARTS:
@@ -285,7 +299,8 @@ def set_node(d: dict, src: fifa14.Fifa14Source, key: str, mode: str) -> None:
             return
         crest = (d['teams'].get(str(tid)) or {}).get('crest_no_background', False)
         roster = tree.roster(tid) if mode == 'all' else []
-        d['teams'][str(tid)] = {'players': roster, 'crest_no_background': crest}
+        d['teams'][str(tid)] = {'players': roster, 'crest_no_background': crest,
+                               'chants': list(src.team_chants(tid)) if mode == 'all' else []}
         _set_off(d, f'team:{tid}', TEAM_PARTS, mode == 'only')
         for pid in roster:
             _set_off(d, f'player:{pid}', PLAYER_PARTS, False)
@@ -311,6 +326,22 @@ def set_node(d: dict, src: fifa14.Fifa14Source, key: str, mode: str) -> None:
             _ensure_team(d, tid)
         if str(tid) in d['teams']:
             _set_off(d, f'team:{tid}', (kind,), mode == 'none')
+        return
+    if kind in ('chants', 'chant'):
+        tid = ids[0]
+        available = src.team_chants(tid)
+        if kind == 'chant' and ids[1] not in available:
+            raise ValueError(key)
+        picks = list(available) if kind == 'chants' else [ids[1]]
+        if mode != 'none' and picks:
+            _ensure_team(d, tid)
+        if team := tree.team(tid):
+            if kind == 'chants':
+                team['chants'] = picks if mode == 'all' else []
+                return
+            current = team.get('chants', [])
+            team['chants'] = ([p for p in current if p != ids[1]] if mode == 'none'
+                              else list(dict.fromkeys(current + picks)))
         return
     if kind == 'leagueboards':
         lid = ids[0]
@@ -430,6 +461,10 @@ def node_view(tree: Tree, idx, key: str, with_inside: bool = False) -> dict:
         out['count_files'] = len(src.team_adboards(ids[0]))
     elif kind == 'leagueboards':
         out['count_files'] = len(src.league_adboards(ids[0]))
+    elif kind == 'chant':
+        if chant := src.team_chants(ids[0]).get(ids[1]):
+            out['name'] = chant.name
+            out['code'] = chant.sample_id
     elif kind in PLAYER_PARTS:
         code = tree.gear_code(kind, ids[1])
         out['code'] = code
