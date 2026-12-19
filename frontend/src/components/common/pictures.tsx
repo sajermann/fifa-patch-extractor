@@ -270,12 +270,33 @@ export function DressingImage({
   );
 }
 
+function adboardPath(name: string) {
+  return `/adboards?q=${encodeURIComponent(name)}`;
+}
+
+/** The league's boards in its list row, linked to their files in the Adboards list. */
+export function LeagueAdboards({ names }: { names: string[] }) {
+  if (!names.length) return <span className="block text-center text-muted-foreground">—</span>;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {names.map((name) => (
+        <div key={name} className="flex items-center gap-2">
+          <AdboardImage name={name} size={32} className="aspect-[1/2] w-3.5 shrink-0 rounded border object-cover" />
+          <Link to={adboardPath(name)} title={name} className="max-w-56 truncate text-xs/6 font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
+            {name}
+          </Link>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Board files side by side (the picture of each, tall as in the game: 16 bands, top to bottom) with their names. */
 export function AdboardFiles({ names }: { names: string[] }) {
   return (
     <div className="flex flex-wrap gap-4">
       {names.map((name) => (
-        <Link key={name} to={`/adboards?q=${encodeURIComponent(name)}`} className="w-28 space-y-1 text-xs hover:underline">
+        <Link key={name} to={adboardPath(name)} className="w-28 space-y-1 text-xs hover:underline">
           <AdboardImage name={name} size={256} className="aspect-[1/2] w-28 rounded border object-cover" />
           <span className="block truncate font-mono" title={name}>
             {name}

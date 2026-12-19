@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/api/client'
 import { Badge, Facts, RawTable, Section } from '@/components/common/detail'
-import { Flag, LeagueImage } from '@/components/common/pictures'
+import { Flag, LeagueAdboards, LeagueImage } from '@/components/common/pictures'
 import { LanguageNames } from '@/components/common/names'
 import { DetailSelect, RowSelect, SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
 import { LoadingBlock } from '@/components/layout/LoadingBlock'
@@ -30,9 +30,9 @@ export function NationPage() {
   if (error) return <p className="text-destructive">{error.message}</p>
   if (!data) return <LoadingBlock />
   return (
-    <div className="space-y-4">
+    <div className="flex h-full flex-col gap-4">
       <BackButton fallback={{ to: '/nations', label: t('nav.nations') }} />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-center gap-3">
           <Flag id={id} size={256} available={data.has_flag} className="h-16 w-24 shrink-0" fallback={<FlagIcon className="size-8" />} />
           <h1 className="min-w-0 text-2xl font-semibold break-words">{data.name}</h1>
@@ -41,18 +41,17 @@ export function NationPage() {
         </div>
         <DetailSelect row={data} />
       </div>
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+        <TabsList className="shrink-0">
           <TabsTrigger value="overview">{t('tab.overview')}</TabsTrigger>
           <TabsTrigger value="leagues">{t('section.leaguesCount', { count: data.leagues.length })}</TabsTrigger>
           <TabsTrigger value="raw">{t('tab.raw')}</TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
+        <TabsContent value="overview" className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="grid shrink-0 gap-4 lg:grid-cols-2">
             <Section title={t('section.details')}>
               <Facts
                 items={[
-                  [t('nationName.database'), data.names.database ?? '—'],
                   [t('col.confederation'), confederation(data.confederation)],
                   [t('nations.nationalTeam'), data.national_team ? <Link key="n" to={`/teams/${data.national_team.id}`} className="hover:underline">{data.national_team.name}</Link> : '—'],
                   [t('col.players'), data.player_count],
@@ -74,7 +73,7 @@ export function NationPage() {
                 </ul>
               </div>
             </Section>
-            <Section title={t('nations.audio')}>
+            <Section title={t('nations.audio')} className="lg:col-span-2">
               {data.audio ? (
                 <Facts
                   items={Object.entries(data.audio)
@@ -89,10 +88,8 @@ export function NationPage() {
               )}
             </Section>
           </div>
-          <Section title={t('section.names')}>
-            <div className="max-h-96 overflow-auto">
-              <LanguageNames columns={[...data.name_keys].reverse()} prefix="nationName" names={data.language_names} />
-            </div>
+          <Section scroll title={t('section.names')} className="min-h-24 flex-1 gap-2 py-2">
+            <LanguageNames columns={[...data.name_keys].reverse()} prefix="nationName" names={data.language_names} />
           </Section>
         </TabsContent>
         <TabsContent value="leagues">
@@ -128,7 +125,7 @@ export function NationPage() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{l.level ?? '—'}</TableCell>
                       <TableCell className="text-center tabular-nums">{l.team_count}</TableCell>
-                      <TableCell className="text-center tabular-nums">{l.adboard_count || '—'}</TableCell>
+                      <TableCell><LeagueAdboards names={l.adboard_names} /></TableCell>
                       <TableCell className="text-left text-muted-foreground tabular-nums">{l.id}</TableCell>
                     </TableRow>
                   ))}

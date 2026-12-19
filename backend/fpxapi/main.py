@@ -277,7 +277,9 @@ def list_adboards(q: str = '', kind: Optional[str] = None, in_basket: Optional[s
                   dir: Optional[str] = None, page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
     """The board files of the game: its own boards and the ones a patch's stadium script names."""
     _, idx = ready()
-    rows = [idx.adboards[i] for i in idx.search('adboards', list(idx.adboards), q)]
+    name = q.strip().lower()
+    ids = [name] if name in idx.adboards else idx.search('adboards', list(idx.adboards), q)
+    rows = [idx.adboards[i] for i in ids]
     if kind in ('game', 'specific'):
         rows = [r for r in rows if r['kind'] == kind]
     rows = _basket_filter('adboards', rows, in_basket)
@@ -439,15 +441,10 @@ def stadium_detail(sid: int):
                   for r in _with_basket('teams', teams)],
         # the dressing files a patch's stadium script names after the stadium (banners on the stands; none in the
         # clean game): the tournament they are for (None = any), and the league with that id
-        'dressings': [{'name': _board_name(b), 'tournament': b['tournament'] or None,
+        'dressings': [{'name': views.asset_name(b), 'tournament': b['tournament'] or None,
                        'league': idx.leagues[b['tournament']]['name'] if b['tournament'] in idx.leagues else None}
                       for b in src.stadium_dressings(sid)],
     }
-
-
-def _board_name(board: dict) -> str:
-    """A board file's name (its file name without .rx3: the id of the adboards list and pictures)."""
-    return board['path'].rsplit('/', 1)[-1].rsplit('.', 1)[0]
 
 
 @app.get('/api/leagues/{lid}')
@@ -466,7 +463,7 @@ def league_detail(lid: int):
         'images': list(src.league_image_paths(lid)),
         'teams': _with_basket('teams', teams),
         # the league's own board files and whether they go (the selection tree's node; None = it has none)
-        'adboards': [{'name': _board_name(b), 'stadium': b['stadium'] or None, 'variant': b['variant']}
+        'adboards': [{'name': views.asset_name(b), 'stadium': b['stadium'] or None, 'variant': b['variant']}
                      for b in src.league_adboards(lid)],
         'basket_boards': tree.Tree(basket.data, src).state(f'leagueboards:{lid}') if src.league_adboards(lid) else None,
         'raw': _raw(src.leagues[lid]),
@@ -566,7 +563,7 @@ def team_detail(tid: int):
         'stadiums': [x for x in (idx.stadium(sid) for sid in src.team_stadiums.get(tid, [])) if x],
         'stadium_custom_name': src.stadium_custom_names.get(tid),
         # the Others tab
-        'adboards': [_board_name(b) for b in src.team_adboards(tid)],
+        'adboards': [views.asset_name(b) for b in src.team_adboards(tid)],
         'ball': ({'code': ball, 'name': (idx.equipment['balls'].get(ball) or {}).get('name')}
                  if (ball := t.ball_code(tid)) else None),
         'chants': [{'id': chant.id, 'name': chant.name, 'sample_id': chant.sample_id,
@@ -751,7 +748,7 @@ def adboard_image(name: str, size: Optional[int] = None):
 def dressing_image(sid: int, name: str, size: Optional[int] = None):
     """A stadium dressing file's picture (1024x512 in the game), or `size` pixels wide."""
     src, _ = ready()
-    found = next((b for b in src.stadium_dressings(sid) if _board_name(b) == name), None)
+    found = next((b for b in src.stadium_dressings(sid) if views.asset_name(b) == name), None)
     s = _size(size)
 
     def make():

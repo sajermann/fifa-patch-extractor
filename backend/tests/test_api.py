@@ -292,6 +292,14 @@ def test_adboards(client):
     assert {b['team_id'] for b in own} == {fakegame.TEAM} and len(own) == 2  # searched by the team's name
     league = next(b for b in r['items'] if b['tournament'] == fakegame.LEAGUE and b['team_id'] is None)
     assert league['league'] and league['variant'] == 0
+    listed = {row['id']: row for row in client.get('/api/leagues').json()['items']}
+    assert listed[fakegame.LEAGUE]['adboard_names'] == [league['id']]
+    assert listed[fakegame.PLAIN_LEAGUE]['adboard_names'] == []
+    country_league, = client.get('/api/nations/54').json()['leagues']
+    assert country_league['adboard_names'] == [league['id']]
+    target = client.get('/api/adboards', params={'q': league['id']}).json()['items']
+    assert [b['id'] for b in target] == [league['id']]
+    assert client.get(f"/api/image/adboard/{league['id']}", params={'size': 32}).status_code == 200
     img = client.get('/api/image/adboard/adboard_3_0', params={'size': 32})
     assert img.status_code == 200 and img.headers['content-type'] == 'image/png'
     assert client.get('/api/image/adboard/nope').status_code == 404

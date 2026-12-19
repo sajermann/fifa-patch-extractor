@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/api/client'
 import { RowSelect, SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
-import { LeagueImage } from '@/components/common/pictures'
+import { LeagueAdboards, LeagueImage } from '@/components/common/pictures'
 import { useI18n } from '@/i18n'
 import { FilterBar, FilterSelect, LIST_PAGE, Pager, ScrollTable, SearchInput, SortHead, useListState } from '@/lib/list'
 import { useList, useOptions } from '@/state/queries'
@@ -73,7 +73,7 @@ export function LeaguesPage() {
               <TableCell className="text-right">{l.country ?? '—'}</TableCell>
               <TableCell className="text-center tabular-nums">{l.level ?? '—'}</TableCell>
               <TableCell className="text-center tabular-nums">{l.team_count}</TableCell>
-              <TableCell className="text-center tabular-nums">{l.adboard_count || '—'}</TableCell>
+              <TableCell><LeagueAdboards names={l.adboard_names} /></TableCell>
               <TableCell className="text-muted-foreground tabular-nums">{l.id}</TableCell>
             </TableRow>
           ))}

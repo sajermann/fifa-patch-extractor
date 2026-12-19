@@ -15,6 +15,11 @@ def fold(text) -> str:
     return ''.join(c for c in nfd if unicodedata.category(c) != 'Mn')
 
 
+def asset_name(asset: dict) -> str:
+    """The file name without its extension, used as the id of a board or dressing picture."""
+    return asset['path'].rsplit('/', 1)[-1].rsplit('.', 1)[0]
+
+
 def age(birthdate: str | None, today: str = '2013-07-01') -> int | None:
     """Age on the game's reference day (the season the database describes)."""
     if not birthdate:
@@ -117,6 +122,7 @@ class Index:
     def _league(self, lid: int) -> dict:
         row = self.src.leagues[lid]
         country = row.get('countryid')
+        boards = self.src.league_adboards(lid)
         return {
             'id': lid,
             'name': self.src.league_display_name(lid),
@@ -125,7 +131,8 @@ class Index:
             'country_id': country,
             'country': self.src.nation_name(country),
             'team_count': len(self.src.league_teams.get(lid, [])),
-            'adboard_count': len(self.src.league_adboards(lid)),  # the league's own board files
+            'adboard_count': len(boards),
+            'adboard_names': [asset_name(b) for b in boards],
             'has_logo': 'logo' in self.src.league_image_paths(lid),
         }
 

@@ -167,6 +167,7 @@ export interface LeagueRow extends BasketNode {
   country: string | null
   /** the league's own board files */
   adboard_count: number
+  adboard_names: string[]
   team_count: number
   has_logo: boolean
   in_basket: boolean
