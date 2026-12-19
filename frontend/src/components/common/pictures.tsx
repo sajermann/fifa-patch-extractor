@@ -1,7 +1,8 @@
 import { ImageOff, Shield, User } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useI18n } from "@/i18n";
 import { useToken } from "@/state/queries";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ function GameImage({
   fallback,
   available = true,
   zoom = true,
+  zoomLabel,
 }: {
   url: string;
   alt: string;
@@ -30,6 +32,7 @@ function GameImage({
   fallback: React.ReactNode;
   available?: boolean;
   zoom?: boolean;
+  zoomLabel?: string;
 }) {
   const token = useToken();
   const [failed, setFailed] = useState<string | null>(null);
@@ -52,51 +55,51 @@ function GameImage({
       </span>
     );
   const big = `${fullSize(url)}${fullSize(url).includes("?") ? "&" : "?"}v=${token}`;
+  const image = (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      ref={seeLoaded}
+      // while it is on the way (a boot or a ball is drawn from its 3D model, seconds): a pulsing placeholder
+      className={cn(
+        "object-contain",
+        zoom && "cursor-zoom-in",
+        loaded !== src && "animate-pulse rounded bg-muted",
+        className,
+      )}
+      onLoad={() => setLoaded(src)}
+      onError={() => setFailed(src)}
+      onClick={
+        zoom && !zoomLabel
+          ? (e) => {
+              e.stopPropagation(); // a picture inside a clickable row opens itself, not the row
+              setOpen(true);
+            }
+          : undefined
+      }
+    />
+  );
+  if (!zoom) return image;
   return (
     <>
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        ref={seeLoaded}
-        // while it is on the way (a boot or a ball is drawn from its 3D model, seconds): a pulsing placeholder
-        className={cn(
-          "object-contain",
-          zoom && "cursor-zoom-in",
-          loaded !== src && "animate-pulse rounded bg-muted",
-          className,
-        )}
-        onLoad={() => setLoaded(src)}
-        onError={() => setFailed(src)}
-        onClick={
-          zoom
-            ? (e) => {
-                e.stopPropagation(); // a picture inside a clickable row opens itself, not the row
-                setOpen(true);
-              }
-            : undefined
-        }
-      />
-      {zoom && (
-        // React events of the dialog (a portal) still bubble up the component tree: a row around the picture must
-        // not get the clicks of the dialog or of its backdrop
-        <span className="contents" onClick={(e) => e.stopPropagation()}>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent width="picture">
-              <DialogTitle className="sr-only">{alt || "picture"}</DialogTitle>
-              <div className="flex max-h-[80vh] items-center justify-center overflow-auto rounded bg-[repeating-conic-gradient(#8881_0_25%,transparent_0_50%)] bg-[length:16px_16px]">
-                {open && (
-                  <img
-                    src={big}
-                    alt={alt}
-                    className="h-[70vh] w-full object-contain"
-                  />
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
-        </span>
-      )}
+      {!zoomLabel && image}
+      {/* React events from the dialog bubble through the portal; never pass them to a clickable row. */}
+      <span className="contents" onClick={(e) => e.stopPropagation()}>
+        <Dialog open={open} onOpenChange={setOpen}>
+          {zoomLabel && (
+            <DialogTrigger type="button" title={zoomLabel} aria-label={zoomLabel} className="inline-flex shrink-0 cursor-zoom-in rounded focus-visible:outline-2 focus-visible:outline-ring">
+              {image}
+            </DialogTrigger>
+          )}
+          <DialogContent width="picture" aria-describedby={undefined}>
+            <DialogTitle className="sr-only">{alt || "picture"}</DialogTitle>
+            <div className="flex max-h-[80vh] items-center justify-center overflow-auto rounded bg-[repeating-conic-gradient(#8881_0_25%,transparent_0_50%)] bg-[length:16px_16px]">
+              {open && <img src={big} alt={alt} className="h-[70vh] w-full object-contain" />}
+            </div>
+          </DialogContent>
+        </Dialog>
+      </span>
     </>
   );
 }
@@ -233,15 +236,19 @@ export function AdboardImage({
   name,
   size,
   className,
+  alt = "",
 }: {
   name: string;
   size?: number;
   className?: string;
+  alt?: string;
 }) {
+  const { t } = useI18n();
   return (
     <GameImage
       url={`/api/image/adboard/${encodeURIComponent(name)}${size ? `?size=${size}` : ""}`}
-      alt=""
+      alt={alt}
+      zoomLabel={alt ? t("adboards.zoom", { name: alt }) : undefined}
       className={className}
       fallback={<ImageOff className="size-1/2" />}
     />
@@ -274,15 +281,15 @@ function adboardPath(name: string) {
   return `/adboards?q=${encodeURIComponent(name)}`;
 }
 
-/** The league's boards in its list row, linked to their files in the Adboards list. */
-export function LeagueAdboards({ names }: { names: string[] }) {
+/** The league's board thumbnails and links in a table row. */
+export function LeagueAdboards({ names, boardLink = adboardPath }: { names: string[]; boardLink?: (name: string) => string }) {
   if (!names.length) return <span className="block text-center text-muted-foreground">—</span>;
   return (
     <div className="flex flex-col items-center gap-1">
       {names.map((name) => (
         <div key={name} className="flex items-center gap-2">
           <AdboardImage name={name} size={32} className="aspect-[1/2] w-3.5 shrink-0 rounded border object-cover" />
-          <Link to={adboardPath(name)} title={name} className="max-w-56 truncate text-xs/6 font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
+          <Link to={boardLink(name)} title={name} className="max-w-56 truncate text-xs/6 font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
             {name}
           </Link>
         </div>

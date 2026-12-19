@@ -10,7 +10,7 @@ import type {
   NationDetail,
   NationRow,
   StadiumDetail,
-  StadiumRow, AdboardRow, EquipmentKind, EquipmentRow,
+  StadiumRow, AdboardDetail, AdboardRow, EquipmentKind, EquipmentRow,
   LeagueRow,
   Options,
   Page,
@@ -106,6 +106,7 @@ export const api = {
   lookup: (kind: 'stadiums' | 'nations' | 'leagues' | 'teams' | 'players', ids: number[]) =>
     get<Ref[]>(`/api/lookup${query({ kind, ids: ids.join(',') })}`),
   stadium: (id: number) => get<StadiumDetail>(`/api/stadiums/${id}`),
+  adboard: (name: string) => get<AdboardDetail>(`/api/adboards/${encodeURIComponent(name)}`),
   nation: (id: number) => get<NationDetail>(`/api/nations/${id}`),
   league: (id: number) => get<LeagueDetail>(`/api/leagues/${id}`),
   team: (id: number) => get<TeamDetail>(`/api/teams/${id}`),

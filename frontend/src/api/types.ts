@@ -117,7 +117,7 @@ export interface NationRow extends BasketNode {
 
 /** A board file of the game: one of its own boards (kind game: number, group) or one a patch's stadium script names
  * (kind specific: team, tournament, stadium, variant; null = any). */
-export interface AdboardRow extends BasketNode {
+interface AdboardInfo {
   id: string
   kind: 'game' | 'specific'
   number: number | null
@@ -129,8 +129,17 @@ export interface AdboardRow extends BasketNode {
   league: string | null
   stadium: number | null
   variant: number | null
+}
+
+export interface AdboardRow extends AdboardInfo, BasketNode {
   in_basket: boolean
   basket_via: BasketVia | null
+}
+
+export interface AdboardDetail extends AdboardInfo {
+  competitions: { id: number; name: string | null }[]
+  default: boolean
+  stadium_name: string | null
 }
 
 /** The teams, leagues or players of the basket an item goes with (it goes even when not picked on its own):

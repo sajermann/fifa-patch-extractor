@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/api/client'
 import { SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
@@ -77,7 +78,9 @@ export function AdboardsPage() {
                 <AdboardImage name={b.id} size={64} className="aspect-[1/2] w-5 rounded border object-cover" />
               </TableCell>
               <TableCell data-grow>
-                <div className="font-medium">{b.id}</div>
+                <Link to={`/adboards/${encodeURIComponent(b.id)}`} className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
+                  {b.id}
+                </Link>
                 <ViaNote via={b.basket_via} />
               </TableCell>
               <TableCell className="text-center">

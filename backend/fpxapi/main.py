@@ -425,6 +425,21 @@ def _country_ref(idx, nid) -> dict | None:
     return _with_basket('nations', [idx.nations[nid]])[0] if nid in idx.nations else None
 
 
+@app.get('/api/adboards/{name}')
+def adboard_detail(name: str):
+    _, idx = ready()
+    board = idx.adboards.get(name)
+    if board is None:
+        raise ApiError(404, 'not_found')
+    return {
+        **board,
+        'competitions': [{'id': cid, 'name': idx.leagues[cid]['name'] if cid in idx.leagues else None}
+                         for cid, number in views.GAME_ADBOARD_BY_COMPETITION.items() if number == board['number']],
+        'default': board['number'] == views.DEFAULT_GAME_ADBOARD,
+        'stadium_name': idx.stadiums[board['stadium']]['name'] if board['stadium'] in idx.stadiums else None,
+    }
+
+
 @app.get('/api/stadiums/{sid}')
 def stadium_detail(sid: int):
     src, idx = ready()

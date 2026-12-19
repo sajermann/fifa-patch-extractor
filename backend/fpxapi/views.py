@@ -8,6 +8,15 @@ from fpx import equipment, fifa14, stadium3d
 PAGE_SIZES = (25, 50, 100)
 DEFAULT_PAGE_SIZE = 50
 
+# The original FIFA 14 competition-to-board table, also used by the FIFA 14 Patch Studio.
+GAME_ADBOARD_BY_COMPETITION = {
+    353: 1, 351: 35, 80: 16, 4: 11, 7: 32, 335: 41, 336: 42, 1: 12, 13: 2, 14: 3, 60: 3, 61: 3, 16: 7, 17: 7, 19: 18,
+    20: 18, 10: 14, 78: 1, 65: 34, 31: 9, 32: 9, 83: 1, 341: 24, 41: 13, 66: 26, 308: 25, 67: 38, 76: 1, 350: 39,
+    50: 3, 53: 5, 54: 5, 56: 15, 189: 17, 39: 40, 2028: 1, 223: 100, 224: 101, 970: 102, 980: 103, 990: 104, 999: 105,
+    2029: 106,
+}
+DEFAULT_GAME_ADBOARD = 1
+
 
 def fold(text) -> str:
     """Lower case without accents, for searching."""

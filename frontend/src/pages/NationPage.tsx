@@ -125,7 +125,7 @@ export function NationPage() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{l.level ?? '—'}</TableCell>
                       <TableCell className="text-center tabular-nums">{l.team_count}</TableCell>
-                      <TableCell><LeagueAdboards names={l.adboard_names} /></TableCell>
+                      <TableCell><LeagueAdboards names={l.adboard_names} boardLink={(name) => `/adboards/${encodeURIComponent(name)}`} /></TableCell>
                       <TableCell className="text-left text-muted-foreground tabular-nums">{l.id}</TableCell>
                     </TableRow>
                   ))}
