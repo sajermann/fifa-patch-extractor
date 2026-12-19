@@ -70,7 +70,13 @@ export function LeaguesPage() {
                 </Link>
                 {l.database_name && l.database_name !== l.name && <div className="text-xs text-muted-foreground">{l.database_name}</div>}
               </TableCell>
-              <TableCell className="text-right">{l.country ?? '—'}</TableCell>
+              <TableCell className="text-right">
+                {l.country_id !== null && l.country ? (
+                  <Link to={`/nations/${l.country_id}`} className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
+                    {l.country}
+                  </Link>
+                ) : l.country ?? '—'}
+              </TableCell>
               <TableCell className="text-center tabular-nums">{l.level ?? '—'}</TableCell>
               <TableCell className="text-center tabular-nums">{l.team_count}</TableCell>
               <TableCell><LeagueAdboards names={l.adboard_names} /></TableCell>

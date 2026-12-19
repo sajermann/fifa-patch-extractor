@@ -72,8 +72,8 @@ export function LeaguePage() {
               <Facts
                 items={[
                   [t('leagueName.database'), data.names.database ?? '—'],
-                  [t('col.country'), data.country_id !== null && data.country ? <Link key="c" to={`/nations/${data.country_id}`} className="hover:underline">{data.country}</Link> : '—'],
                   [t('col.level'), data.level ?? '—'],
+                  [t('col.country'), data.country_id !== null && data.country ? <Link key="c" to={`/nations/${data.country_id}`} className="hover:underline">{data.country}</Link> : '—'],
                   [t('col.teams'), data.teams.length],
                 ]}
               />
@@ -166,13 +166,15 @@ export function LeaguePage() {
             </Table>
           </Section>
         </TabsContent>
-        <TabsContent value="adboards">
+        <TabsContent value="adboards" className="flex min-h-0 flex-1 flex-col">
           <Section
             title={t('adboard.title')}
             description={t('adboard.leagueFiles')}
             action={<PartToggle nodeKey={`leagueboards:${data.id}`} state={data.basket_boards} label={t('part.inPackage')} />}
+            className="flex-1"
+            scroll
           >
-            {data.adboards.length ? <AdboardFiles names={data.adboards.map((b) => b.name)} /> : <p className="text-sm text-muted-foreground">{t('adboard.none')}</p>}
+            {data.adboards.length ? <AdboardFiles names={data.adboards.map((b) => b.name)} fill /> : <p className="text-sm text-muted-foreground">{t('adboard.none')}</p>}
           </Section>
         </TabsContent>
         <TabsContent value="raw" className="flex min-h-0 flex-1 flex-col">

@@ -292,16 +292,32 @@ export function LeagueAdboards({ names }: { names: string[] }) {
 }
 
 /** Board files side by side (the picture of each, tall as in the game: 16 bands, top to bottom) with their names. */
-export function AdboardFiles({ names }: { names: string[] }) {
+export function AdboardFiles({ names, fill }: { names: string[]; fill?: boolean }) {
+  if (!fill) {
+    return (
+      <div className="flex flex-wrap gap-4">
+        {names.map((name) => (
+          <Link key={name} to={adboardPath(name)} className="w-28 space-y-1 text-xs hover:underline">
+            <AdboardImage name={name} size={256} className="aspect-[1/2] w-28 rounded border object-cover" />
+            <span className="block truncate font-mono" title={name}>
+              {name}
+            </span>
+          </Link>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-wrap gap-4">
+    <div className="@container-size flex h-full min-h-48 gap-4 overflow-x-auto">
       {names.map((name) => (
-        <Link key={name} to={adboardPath(name)} className="w-28 space-y-1 text-xs hover:underline">
-          <AdboardImage name={name} size={256} className="aspect-[1/2] w-28 rounded border object-cover" />
-          <span className="block truncate font-mono" title={name}>
+        <div key={name} className="flex w-[min(max(14rem,50cqh),100cqw)] shrink-0 flex-col items-start gap-2">
+          <Link to={adboardPath(name)} className="max-w-full shrink-0 text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:underline">
             {name}
-          </span>
-        </Link>
+          </Link>
+          <div className="@container-size min-h-0 w-full flex-1">
+            <AdboardImage name={name} className="aspect-[1/2] h-[min(100cqh,200cqw)] w-auto rounded border object-contain" />
+          </div>
+        </div>
       ))}
     </div>
   );
