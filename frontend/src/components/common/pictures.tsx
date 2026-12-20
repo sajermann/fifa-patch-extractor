@@ -288,7 +288,7 @@ export function LeagueAdboards({ names, boardLink = adboardPath }: { names: stri
     <div className="flex flex-col items-center gap-1">
       {names.map((name) => (
         <div key={name} className="flex items-center gap-2">
-          <AdboardImage name={name} size={32} className="aspect-[1/2] w-3.5 shrink-0 rounded border object-cover" />
+          <AdboardImage name={name} size={32} alt={name} className="aspect-[1/2] w-3.5 shrink-0 rounded border object-cover" />
           <Link to={boardLink(name)} title={name} className="max-w-56 truncate text-xs/6 font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
             {name}
           </Link>
@@ -304,12 +304,16 @@ export function AdboardFiles({ names, fill }: { names: string[]; fill?: boolean 
     return (
       <div className="flex flex-wrap gap-4">
         {names.map((name) => (
-          <Link key={name} to={adboardPath(name)} className="w-28 space-y-1 text-xs hover:underline">
-            <AdboardImage name={name} size={256} className="aspect-[1/2] w-28 rounded border object-cover" />
-            <span className="block truncate font-mono" title={name}>
+          <div key={name} className="flex w-[200px] max-w-full flex-col items-start gap-2">
+            <Link
+              to={`/adboards/${encodeURIComponent(name)}`}
+              title={name}
+              className="max-w-full truncate text-sm font-medium underline-offset-4 hover:underline focus-visible:underline"
+            >
               {name}
-            </span>
-          </Link>
+            </Link>
+            <AdboardImage name={name} size={400} alt={name} className="aspect-[1/2] w-[200px] max-w-full rounded border object-cover" />
+          </div>
         ))}
       </div>
     );

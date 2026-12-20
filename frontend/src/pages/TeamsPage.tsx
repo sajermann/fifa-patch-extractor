@@ -72,7 +72,15 @@ export function TeamsPage() {
                   <div className="text-xs text-muted-foreground">{t('teams.inBasketPlayers', { count: tm.basket_players, total: tm.player_count })}</div>
                 )}
               </TableCell>
-              <TableCell className="text-right">{tm.national_team_of !== null ? t('teams.nationalTeam') : (tm.league ?? '—')}</TableCell>
+              <TableCell className="text-right">
+                {tm.national_team_of !== null ? t('teams.nationalTeam') : tm.league != null && tm.league_ids[0] != null ? (
+                  <Link to={`/leagues/${tm.league_ids[0]}`} className="underline-offset-4 hover:underline">
+                    {tm.league}
+                  </Link>
+                ) : (
+                  tm.league ?? '—'
+                )}
+              </TableCell>
               <TableCell className="text-center">
                 <OverallBadge value={tm.overall} />
               </TableCell>

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CircleCheck, CircleX, CornerUpLeft, CornerUpRight, Crown, Eye, Goal, MoveUpRight, ScanFace, Target, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Badge as UiBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, chantAudioUrl } from '@/api/client'
 import type { KitInfo, RGB, RosterRow, StadiumInfo, TeamDetail } from '@/api/types'
 import { Badge, BasketCheck, ColorValue, Facts, FieldRows, FillScroll, OverallBadge, RawTable, Section, ValueBar } from '@/components/common/detail'
-import { AdboardFiles, ColorDot, Crest, CrowdImage, EquipmentImage, KitImage, LeagueImage, Photo } from '@/components/common/pictures'
+import { AdboardFiles, ColorDot, Crest, CrowdImage, EquipmentImage, KitImage, LeagueAdboards, LeagueImage, Photo } from '@/components/common/pictures'
 import { LanguageNames } from '@/components/common/names'
 import { FormationPitch } from '@/components/common/FormationPitch'
 import { Preview3D } from '@/components/common/Preview3D'
@@ -60,8 +61,9 @@ export function TeamPage() {
   if (error) return <p className="text-destructive">{error.message}</p>
   if (!data) return <LoadingBlock />
   const nobg = data.in_basket && data.crest_no_background
+  const fill = tab === 'data'
   return (
-    <div className="space-y-4">
+    <div className={fill ? 'flex h-full min-h-[28rem] flex-col gap-4' : 'flex flex-col gap-4'}>
       <BackButton fallback={{ to: '/teams', label: t('nav.teams') }} />
       {/* one line like the FIFA 14 Studio's header: crest, name, leagues · ID */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -84,8 +86,8 @@ export function TeamPage() {
         </div>
         <DetailSelect row={data} />
       </div>
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
+      <Tabs value={tab} onValueChange={setTab} className={fill ? 'min-h-0 flex-1' : undefined}>
+        <TabsList className="shrink-0">
           <TabsTrigger value="data">{t('tab.data')}</TabsTrigger>
           <TabsTrigger value="crest">{t('tab.crestColors')}</TabsTrigger>
           <TabsTrigger value="kits">{t('tab.kits', { count: data.kits.length })}</TabsTrigger>
@@ -96,7 +98,7 @@ export function TeamPage() {
           <TabsTrigger value="other">{t('tab.other')}</TabsTrigger>
           <TabsTrigger value="raw">{t('tab.raw')}</TabsTrigger>
         </TabsList>
-        <TabsContent value="data">
+        <TabsContent value="data" className="flex min-h-0 flex-col">
           <DataTab data={data} />
         </TabsContent>
         <TabsContent value="crest">
@@ -135,8 +137,8 @@ export function TeamPage() {
 function DataTab({ data }: { data: TeamDetail }) {
   const { t } = useI18n()
   return (
-    <div className="space-y-4">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="grid min-h-24 items-start gap-4 overflow-auto lg:grid-cols-2">
         <div className="space-y-4">
           <Section title={t('team.ratings')}>
             <Facts
@@ -156,7 +158,6 @@ function DataTab({ data }: { data: TeamDetail }) {
                   hint: hint(t, k),
                   value: <ValueBar value={data.club[k]} max={20} />,
                 })),
-                { label: label(t, 'transferbudget'), value: data.club.transferbudget?.toLocaleString() ?? '—' },
                 {
                   label: t('field.rivalteam'),
                   value: data.rival ? (
@@ -168,6 +169,7 @@ function DataTab({ data }: { data: TeamDetail }) {
                     '—'
                   ),
                 },
+                { label: label(t, 'transferbudget'), value: data.club.transferbudget?.toLocaleString() ?? '—' },
               ]}
             />
           </Section>
@@ -184,10 +186,8 @@ function DataTab({ data }: { data: TeamDetail }) {
           />
         </Section>
       </div>
-      <Section title={t('section.names')}>
-        <div className="max-h-96 overflow-auto">
-          <LanguageNames columns={NAME_COLUMNS} prefix="teamName" names={data.language_names} />
-        </div>
+      <Section scroll title={t('section.names')} className="min-h-36 flex-1">
+        <LanguageNames columns={NAME_COLUMNS} prefix="teamName" names={data.language_names} />
       </Section>
     </div>
   )
@@ -321,10 +321,16 @@ function LeaguesTab({ data }: { data: TeamDetail }) {
                   {l.name}
                 </Link>
               </TableCell>
-              <TableCell className="text-right">{l.country ?? '—'}</TableCell>
+              <TableCell className="text-right">
+                {l.country_id !== null && l.country ? (
+                  <Link to={`/nations/${l.country_id}`} className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline">
+                    {l.country}
+                  </Link>
+                ) : l.country ?? '—'}
+              </TableCell>
               <TableCell className="text-center tabular-nums">{l.level ?? '—'}</TableCell>
               <TableCell className="text-center tabular-nums">{l.team_count}</TableCell>
-              <TableCell className="text-center tabular-nums">{l.adboard_count || '—'}</TableCell>
+              <TableCell><LeagueAdboards names={l.adboard_names} boardLink={(name) => `/adboards/${encodeURIComponent(name)}`} /></TableCell>
               <TableCell className="text-muted-foreground tabular-nums">{l.id}</TableCell>
             </TableRow>
           ))}
@@ -672,7 +678,7 @@ function Kits({ data }: { data: TeamDetail }) {
 function TeamStadium({ stadium, customName }: { stadium: StadiumInfo; customName: string | null }) {
   return (
     <div className="space-y-4">
-      <StadiumDetails stadium={stadium} customName={customName} grid />
+      <StadiumDetails stadium={stadium} customName={customName} grid linkToStadium />
       <Stadium3D stadium={stadium} open className="h-[70vh]" />
     </div>
   )
@@ -749,20 +755,27 @@ function TeamChants({ data }: { data: TeamDetail }) {
           <ul className="divide-y rounded-lg border">
             {data.chants.map((chant) => {
               const name = chant.name ?? t('chants.unnamed', { code: chant.sample_id })
-              const groups = chant.groups.map((group) => {
-                const key = `chants.group.${group}`
-                return hasMessage(key) ? t(key as MessageKey) : group
-              })
               return (
                 <li key={chant.id} className="grid items-center gap-x-4 gap-y-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_auto]">
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium">{name}</p>
-                    <p className="text-xs text-muted-foreground">{groups.join(' · ')}</p>
                   </div>
                   <div>
                     {data.chant_preview && <ChantPlayer key={token} src={chantAudioUrl(data.id, chant.id, token)} name={name} />}
                   </div>
                   <PartToggle nodeKey={`chant:${data.id}:${chant.id}`} state={chant.state} label={t('part.inPackage')} />
+                  {chant.groups.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 sm:col-span-3">
+                      {chant.groups.map((group) => {
+                        const key = `chants.group.${group}`
+                        return (
+                          <UiBadge key={group} className="h-6 px-2.5">
+                            {hasMessage(key) ? t(key as MessageKey) : group}
+                          </UiBadge>
+                        )
+                      })}
+                    </div>
+                  )}
                 </li>
               )
             })}

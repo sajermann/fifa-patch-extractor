@@ -108,6 +108,7 @@ export function StadiumDetails({
   grid,
   action,
   notice,
+  linkToStadium,
 }: {
   stadium: StadiumInfo
   customName?: string | null
@@ -117,18 +118,27 @@ export function StadiumDetails({
   grid?: boolean
   action?: React.ReactNode
   notice?: React.ReactNode
+  linkToStadium?: boolean
 }) {
   const { t } = useI18n()
+  const stadiumTitle = t('section.stadium', { name: s.name })
+  const cardTitle = linkToStadium ? (
+    <Link to={`/stadiums/${s.id}`} className="underline-offset-4 hover:underline focus-visible:underline">
+      {stadiumTitle}
+    </Link>
+  ) : stadiumTitle
+  const names = Object.entries(s.names).filter(([key]) => !linkToStadium || key !== 'database')
   return (
-    <Section scroll={scroll} className={className} title={title ?? t('section.stadium', { name: s.name })} action={action}>
+    <Section scroll={scroll} className={className} title={title ?? cardTitle} action={action}>
       {notice}
       <div className={grid ? 'grid items-start gap-4 lg:grid-cols-3' : undefined}>
         <Facts
           items={[
-            ...Object.entries(s.names).map(
-              ([k, v]) => [hasMessage(`stadiumName.${k}`) ? t(`stadiumName.${k}` as MessageKey) : k, v] as [string, React.ReactNode],
-            ),
-            ...(customName ? [[t('stadium.customName'), customName] as [string, React.ReactNode]] : []),
+            ...names.map(([k, v]): [string, React.ReactNode] => [
+              hasMessage(`stadiumName.${k}`) ? t(`stadiumName.${k}` as MessageKey) : k,
+              v,
+            ]),
+            ...(linkToStadium ? [[t('stadium.customName'), customName || '—'] as [string, React.ReactNode]] : []),
             [t('stadium.capacity'), s.capacity?.toLocaleString() ?? '—'],
             [t('stadium.yearBuilt'), s.year_built || '—'],
             [t('stadium.conditions'), <StadiumConditions key="w" conditions={s.conditions} />],
@@ -153,12 +163,7 @@ export function StadiumDetails({
               ),
             ],
             [t('stadium.teamCount'), s.team_count],
-            [
-              t('col.id'),
-              <Link key="i" to={`/stadiums/${s.id}`} className="hover:underline">
-                {s.id}
-              </Link>,
-            ],
+            [t('col.id'), s.id],
           ]}
         />
         <div className={grid ? 'grid content-start gap-3 sm:grid-cols-2 lg:col-span-2' : 'mt-4 space-y-3'}>
