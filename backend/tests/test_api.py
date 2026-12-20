@@ -380,7 +380,15 @@ def test_equipment(client):
     assert client.get('/api/equipment/boots/0').status_code == 404
     assert client.get('/api/equipment/boots', params={'q': 'b01'}).json()['total'] == 1
     assert client.get('/api/equipment/boots', params={'used': 'no'}).json()['total'] == 1
-    assert client.get('/api/equipment/gloves').json()['items'][0]['name'] == 'G01'
+    glove = client.get('/api/equipment/gloves').json()['items'][0]
+    assert glove['name'] == 'G01'
+    glove_url = f'/api/equipment/gloves/{fakegame.GAME_GLOVE}'
+    glove_detail = client.get(glove_url).json()
+    assert glove_detail['mesh'] == f'gkglove_{fakegame.GAME_GLOVE}.rx3'
+    assert glove_detail['textures'] == [f'gkglove_{fakegame.GAME_GLOVE}_textures.rx3']
+    assert len(glove_detail['players']) == glove['wearers']
+    assert {fakegame.KEEPER, fakegame.BACKUP_KEEPER} <= {p['id'] for p in glove_detail['players']}
+    assert client.get('/api/equipment/gloves/0').status_code == 404
     assert client.get('/api/equipment/hats').status_code == 404
     assert client.get('/api/status').json()['source']['counts']['balls'] == 1
     # the fake game's meshes are not real meshes: no picture (the screen shows its placeholder)
@@ -391,6 +399,9 @@ def test_equipment(client):
     assert op('add_equipment', kind='boots', id=fakegame.GAME_BOOT).json()['boots'] == 1
     assert client.get(detail_url).json()['in_basket']
     assert op('remove_equipment', kind='boots', id=fakegame.GAME_BOOT).json()['boots'] == 0
+    assert op('add_equipment', kind='gloves', id=fakegame.GAME_GLOVE).json()['gloves'] == 1
+    assert client.get(glove_url).json()['in_basket']
+    assert op('remove_equipment', kind='gloves', id=fakegame.GAME_GLOVE).json()['gloves'] == 0
     assert op('add_equipment', kind='balls', id=fakegame.GAME_BALL).json()['balls'] == 1
     assert op('add_equipment', kind='hats', id=1).status_code == 400
     assert client.get('/api/equipment/balls', params={'in_basket': 'yes'}).json()['total'] == 1

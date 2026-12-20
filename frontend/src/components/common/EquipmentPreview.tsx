@@ -4,6 +4,7 @@ import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import type { PlayerEquipmentKind } from '@/api/types'
 import { useI18n } from '@/i18n'
 
 type Loaded = {
@@ -12,18 +13,24 @@ type Loaded = {
   target: [number, number, number]
 }
 
-/** The Studio's boot camera and lighting, with the source game's meshes already in meters. */
-export default function BootPreview({ code, token }: { code: number; token: string }) {
+const VIEWS = {
+  boots: { mesh: 'shoes', texture: 'shoe', offset: [0.62, 0.22, 0.58], minDistance: 0.2 },
+  gloves: { mesh: 'gloves', texture: 'glove', offset: [0.32, 0.28, 0.42], minDistance: 0.15 },
+} as const
+
+/** The Studio's camera and lighting, with the source game's meshes already in meters. */
+export default function EquipmentPreview({ kind, code, token }: { kind: PlayerEquipmentKind; code: number; token: string }) {
   const { t } = useI18n()
   const [item, setItem] = useState<Loaded | 'failed'>()
+  const view = VIEWS[kind]
 
   useEffect(() => {
     let alive = true
     const parts: THREE.BufferGeometry[] = []
     let map: THREE.Texture | undefined
     const version = encodeURIComponent(token)
-    const mesh = new GLTFLoader().loadAsync(`/api/preview/mesh/shoes/${code}.glb?v=${version}`)
-    const texture = new THREE.TextureLoader().loadAsync(`/api/preview/texture/shoe/${code}.png?v=${version}`)
+    const mesh = new GLTFLoader().loadAsync(`/api/preview/mesh/${view.mesh}/${code}.glb?v=${version}`)
+    const texture = new THREE.TextureLoader().loadAsync(`/api/preview/texture/${view.texture}/${code}.png?v=${version}`)
     void Promise.allSettled([mesh, texture]).then(([model, color]) => {
       if (model.status === 'fulfilled') {
         model.value.scene.traverse((object) => {
@@ -41,12 +48,21 @@ export default function BootPreview({ code, token }: { code: number; token: stri
       map.flipY = false
       map.colorSpace = THREE.SRGBColorSpace
       const box = new THREE.Box3()
+      const rightGlove = new THREE.Box3()
+      const vertex = new THREE.Vector3()
       for (const part of parts) {
         if (!part.getAttribute('normal')) part.computeVertexNormals()
         part.computeBoundingBox()
         if (part.boundingBox) box.union(part.boundingBox)
+        if (kind === 'gloves') {
+          const positions = part.getAttribute('position')
+          for (let i = 0; i < positions.count; i++) {
+            vertex.fromBufferAttribute(positions, i)
+            if (vertex.x > 0) rightGlove.expandByPoint(vertex)
+          }
+        }
       }
-      const target = box.getCenter(new THREE.Vector3()).toArray()
+      const target = (rightGlove.isEmpty() ? box : rightGlove).getCenter(vertex).toArray()
       setItem({ parts, map, target })
     })
     return () => {
@@ -54,7 +70,7 @@ export default function BootPreview({ code, token }: { code: number; token: stri
       parts.forEach((part) => part.dispose())
       map?.dispose()
     }
-  }, [code, token])
+  }, [code, kind, token, view])
 
   if (item === 'failed') {
     return <div className="flex size-full items-center justify-center p-6 text-center text-sm text-muted-foreground">{t('equipment.previewFailed')}</div>
@@ -64,12 +80,13 @@ export default function BootPreview({ code, token }: { code: number; token: stri
   }
 
   const { target, map, parts } = item
+  const [x, y, z] = view.offset
   return (
     <Canvas
       flat
       dpr={[1, 2]}
       camera={{
-        position: [target[0] + 0.62, target[1] + 0.22, target[2] + 0.58],
+        position: [target[0] + x, target[1] + y, target[2] + z],
         fov: 30,
         near: 0.02,
         far: 10,
@@ -86,7 +103,7 @@ export default function BootPreview({ code, token }: { code: number; token: stri
           <meshStandardMaterial map={map} roughness={0.55} metalness={0} side={THREE.DoubleSide} />
         </mesh>
       ))}
-      <OrbitControls makeDefault target={target} minDistance={0.2} maxDistance={2.5} />
+      <OrbitControls makeDefault target={target} minDistance={view.minDistance} maxDistance={2.5} />
     </Canvas>
   )
 }

@@ -3,7 +3,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { api } from '@/api/client'
 import { SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
 import type { EquipmentKind } from '@/api/types'
-import { BasketCheckVia, ViaNote } from '@/components/common/detail'
+import { BasketCheckVia } from '@/components/common/detail'
 import { EquipmentImage } from '@/components/common/pictures'
 import { useI18n, type MessageKey } from '@/i18n'
 import { usePageLabel } from '@/lib/back'
@@ -20,7 +20,6 @@ const THUMB: Record<EquipmentKind, string> = { boots: 'h-7 w-14', gloves: 'size-
  * and who uses it. One can go alone in the package. */
 export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
   const { t } = useI18n()
-  const boots = kind === 'boots'
   const k = (key: string, vars?: Record<string, string | number>) => t(`${kind}.${key}` as MessageKey, vars)
   usePageLabel(t(`nav.${kind}` as MessageKey))
   const list = useListState(FILTERS)
@@ -55,43 +54,39 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
             </TableHead>
             <TableHead className="w-16" />
             <SortHead field="name" label={t('equipment.name')} state={sortState} />
-            {!boots && <SortHead field="id" label={t('equipment.code')} state={sortState} className="text-center" />}
             <SortHead field="wearers" label={k('wearers')} state={sortState} className="text-center" />
-            {boots && <SortHead field="id" label={t('col.id')} state={sortState} className="text-center" />}
+            <SortHead field="id" label={t('col.id')} state={sortState} className="text-center" />
           </TableRow>
         </TableHeader>
         <TableBody className={isFetching ? 'opacity-70' : undefined}>
-          {data?.items.map((e) => (
-            <TableRow key={e.id}>
-              <TableCell>
-                <BasketCheckVia
-                  inside={e.in_basket}
-                  via={e.basket_via}
-                  onChange={(v) => op.mutate({ op: v ? 'add_equipment' : 'remove_equipment', args: { kind, id: e.id } })}
-                />
-              </TableCell>
-              <TableCell>
-                <EquipmentImage kind={kind} code={e.id} size={128} className={`${THUMB[kind]} object-contain`} />
-              </TableCell>
-              <TableCell data-grow>
-                {boots ? (
-                  <Link to={`/boots/${e.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
-                    {e.name ?? t('equipment.unnamed', { code: e.id })}
-                  </Link>
-                ) : (
-                  <>
-                    <span className={e.name ? 'font-medium' : 'font-medium text-muted-foreground'}>
-                      {e.name ?? t('equipment.unnamed', { code: e.id })}
-                    </span>
-                    <ViaNote via={e.basket_via} />
-                  </>
-                )}
-              </TableCell>
-              {!boots && <TableCell className="text-center tabular-nums">{e.id}</TableCell>}
-              <TableCell className="text-center tabular-nums">{e.wearers || '—'}</TableCell>
-              {boots && <TableCell className="text-center tabular-nums">{e.id}</TableCell>}
-            </TableRow>
-          ))}
+          {data?.items.map((e) => {
+            const name = e.name ?? t('equipment.unnamed', { code: e.id })
+            return (
+              <TableRow key={e.id}>
+                <TableCell>
+                  <BasketCheckVia
+                    inside={e.in_basket}
+                    via={e.basket_via}
+                    onChange={(v) => op.mutate({ op: v ? 'add_equipment' : 'remove_equipment', args: { kind, id: e.id } })}
+                  />
+                </TableCell>
+                <TableCell>
+                  <EquipmentImage kind={kind} code={e.id} size={128} className={`${THUMB[kind]} object-contain`} />
+                </TableCell>
+                <TableCell data-grow>
+                  {kind !== 'balls' ? (
+                    <Link to={`/${kind}/${e.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+                      {name}
+                    </Link>
+                  ) : (
+                    <span className={e.name ? 'font-medium' : 'font-medium text-muted-foreground'}>{name}</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-center tabular-nums">{e.wearers || '—'}</TableCell>
+                <TableCell className="text-center tabular-nums">{e.id}</TableCell>
+              </TableRow>
+            )
+          })}
           {data && data.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
