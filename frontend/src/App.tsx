@@ -22,6 +22,8 @@ import { AdboardPage } from '@/pages/AdboardPage'
 import { AdboardsPage } from '@/pages/AdboardsPage'
 import { EquipmentDetailPage } from '@/pages/EquipmentDetailPage'
 import { EquipmentPage } from '@/pages/EquipmentPage'
+import { FormationPage } from '@/pages/FormationPage'
+import { FormationsPage } from '@/pages/FormationsPage'
 import { StadiumsPage } from '@/pages/StadiumsPage'
 import { SourcePage } from '@/pages/SourcePage'
 import { TeamPage } from '@/pages/TeamPage'
@@ -88,6 +90,8 @@ export default function App() {
                     <Route path="stadiums" element={<StadiumsPage />} />
                     <Route path="adboards" element={<AdboardsPage />} />
                     <Route path="adboards/:name" element={<AdboardPage />} />
+                    <Route path="formations" element={<FormationsPage />} />
+                    <Route path="formations/:id" element={<FormationPage />} />
                     <Route path="boots" element={<EquipmentPage key="boots" kind="boots" />} />
                     <Route path="boots/:id" element={<EquipmentDetailPage kind="boots" />} />
                     <Route path="gloves" element={<EquipmentPage key="gloves" kind="gloves" />} />

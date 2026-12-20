@@ -132,13 +132,14 @@ def basket_counts() -> dict:
     d = basket.data
     out = {'nations': len(d['nations']), 'leagues': len(d['leagues']), 'teams': len(d['teams']),
            'players': len(basket.player_ids()), 'stadiums': len(d['stadiums']), 'adboards': len(d['adboards']),
+           'formations': len(d['formations']),
            **{kind: len(d[kind]) for kind in views.EQUIPMENT_KIND}}
     if source.state == 'ready' and source.src is not None and source.index is not None:
         out.update(tree.package_counts(d, source.src, source.index))
     return out
 
 
-ON_THEIR_OWN = ('nations', 'stadiums', 'adboards', *views.EQUIPMENT_KIND)  # basket lists of ids picked alone
+ON_THEIR_OWN = ('nations', 'stadiums', 'adboards', 'formations', *views.EQUIPMENT_KIND)  # basket lists of ids picked alone
 
 
 def _row_key(kind: str, row_id) -> str:
@@ -153,7 +154,7 @@ def _row_key(kind: str, row_id) -> str:
     if kind in views.EQUIPMENT_KIND:
         return f'gear:{kind}:{row_id}'
     return {'nations': 'nation', 'leagues': 'league', 'teams': 'team', 'stadiums': 'onestadium',
-            'adboards': 'adboard'}[kind] + f':{row_id}'
+            'adboards': 'adboard', 'formations': 'oneformation'}[kind] + f':{row_id}'
 
 
 VIA_SHOWN = 3  # owner names a list row shows (the rest only counted)
@@ -284,6 +285,22 @@ def list_adboards(q: str = '', kind: Optional[str] = None, in_basket: Optional[s
         rows = [r for r in rows if r['kind'] == kind]
     rows = _basket_filter('adboards', rows, in_basket)
     return _ids_or_page('adboards', rows, ids_only, sort, dir, page, size)
+
+
+@app.get('/api/formations')
+def list_formations(q: str = '', kind: Optional[str] = None, used: Optional[str] = None,
+                    in_basket: Optional[str] = None, sort: Optional[str] = None, dir: Optional[str] = None,
+                    page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
+    """The rows of the formations table: the shared ones (team -1, any team may point at them) and the teams' own;
+    kind: shared | team; used: a team plays it."""
+    _, idx = ready()
+    rows = [idx.formations[i] for i in idx.search('formations', list(idx.formations), q)]
+    if kind in ('shared', 'team'):
+        rows = [r for r in rows if r['shared'] == (kind == 'shared')]
+    if (want := _yes_no(used)) is not None:
+        rows = [r for r in rows if (r['team_count'] > 0) == want]
+    rows = _basket_filter('formations', rows, in_basket)
+    return _ids_or_page('formations', rows, ids_only, sort, dir, page, size)
 
 
 @app.get('/api/equipment/{kind}')
@@ -466,6 +483,23 @@ def adboard_detail(name: str):
                          for cid, number in views.GAME_ADBOARD_BY_COMPETITION.items() if number == board['number']],
         'default': board['number'] == views.DEFAULT_GAME_ADBOARD,
         'stadium_name': idx.stadiums[board['stadium']]['name'] if board['stadium'] in idx.stadiums else None,
+    }
+
+
+@app.get('/api/formations/{fid}')
+def formation_detail(fid: int):
+    """One row of the formations table: its columns (positions, spots, work rates, runs) and the teams that play it."""
+    src, idx = ready()
+    found = src.formation_by_id(fid)
+    if found is None or fid not in idx.formations:
+        raise ApiError(404, 'not_found')
+    teams = sorted((idx.teams[t] for t in src.formation_teams.get(fid, []) if t in idx.teams),
+                   key=lambda r: views.fold(r['name']))
+    return {
+        **_with_basket('formations', [idx.formations[fid]])[0],
+        'columns': {k: v for k, v in found['row'].items() if isinstance(v, (int, float)) and not isinstance(v, bool)},
+        'row': src.formations[fid],
+        'teams': _with_basket('teams', teams),
     }
 
 
@@ -1057,7 +1091,7 @@ class BasketOp(BaseModel):
     args: dict[str, Any] = {}
 
 
-BASKET_OPS = {'tree', 'tree_many', 'add_equipment', 'remove_equipment', 'add_adboard', 'remove_adboard', 'add_stadium', 'remove_stadium', 'add_nation', 'remove_nation', 'add_league', 'remove_league', 'add_team', 'remove_team', 'set_team', 'pick', 'add_players',
+BASKET_OPS = {'tree', 'tree_many', 'add_equipment', 'remove_equipment', 'add_adboard', 'remove_adboard', 'add_stadium', 'remove_stadium', 'add_formation', 'remove_formation', 'add_nation', 'remove_nation', 'add_league', 'remove_league', 'add_team', 'remove_team', 'set_team', 'pick', 'add_players',
               'remove_players', 'clear', 'set_form'}
 
 
@@ -1092,12 +1126,13 @@ def basket_view():
     players = [{'id': i, 'name': name(idx.players, i) if idx else None} for i in d['players']]
     stadiums = [{'id': i, 'name': name(idx.stadiums, i) if idx else None} for i in d['stadiums']]
     adboards = [{'id': i, 'name': i if idx and i in idx.adboards else None} for i in d['adboards']]
+    formations = [{'id': i, 'name': name(idx.formations, i) if idx else None} for i in d['formations']]
     # boots, gloves, balls: found = the loaded game has it; name = the game's name of it (None = has none)
     gear = {kind: [{'id': i, 'found': bool(idx and i in idx.equipment[kind]),
                     'name': idx.equipment[kind][i]['name'] if idx and i in idx.equipment[kind] else None}
                    for i in d[kind]] for kind in views.EQUIPMENT_KIND}
     return {'nations': nations, 'leagues': leagues, 'teams': teams, 'stadiums': stadiums, 'players': players,
-            'adboards': adboards, **gear, 'form': d['form'], 'counts': basket_counts()}
+            'adboards': adboards, 'formations': formations, **gear, 'form': d['form'], 'counts': basket_counts()}
 
 
 @app.get('/api/tree')
@@ -1109,6 +1144,10 @@ def tree_view(key: str = 'root', inside: bool = False):
     try:
         node = tree.node_view(t, idx, key, with_inside=inside)
         children = [tree.node_view(t, idx, k) for k in t.children(key)]
+        kind, ids = tree.parse(key)
+        if kind == 'team' and (f := tree.formation_view(t, ids[0])) is not None:
+            parts = sum(1 for c in children if c['kind'] in tree.TEAM_PARTS)
+            children.insert(parts, f)  # after the stadium, ball and boards, before the chants and the roster
     except ValueError:
         raise ApiError(400, 'bad_request', key)
     return {'node': node, 'children': children}
@@ -1166,7 +1205,7 @@ def start_export():
     form = basket.data['form']
     selection = basket.selection()
     if not (selection.nations or selection.leagues or selection.teams or selection.players or selection.stadiums
-            or selection.adboards or selection.boots or selection.gloves or selection.balls):
+            or selection.adboards or selection.formations or selection.boots or selection.gloves or selection.balls):
         raise ApiError(400, 'basket_empty')
     if form.get('credits_url') and not package.normalize_link(form['credits_url']):
         raise ApiError(400, 'invalid_link')

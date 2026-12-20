@@ -6,16 +6,16 @@ import fakegame
 from conftest import wait
 
 
-NO_GEAR = {'boots': 0, 'gloves': 0, 'balls': 0}
+NO_GEAR = {'formations': 0, 'boots': 0, 'gloves': 0, 'balls': 0}  # no formation, boot, glove or ball on its own
 # what a full league of the fake game takes with it: the team's stadium, 3 board files (2 of the team, 1 of the
 # league), the star's boot, the keepers' glove and the team's ball
-WITH_LEAGUE = {'stadiums': 1, 'adboards': 3, 'boots': 1, 'gloves': 1, 'balls': 1}
+WITH_LEAGUE = {'stadiums': 1, 'adboards': 3, 'formations': 0, 'boots': 1, 'gloves': 1, 'balls': 1}
 
 def test_status(client):
     s = client.get('/api/status').json()
     assert s['source']['state'] == 'ready'
     assert s['source']['counts'] == {'leagues': 2, 'teams': 2, 'players': 21, 'nations': 2, 'stadiums': 1, 'adboards': 4,
-                                         'boots': 2, 'gloves': 1, 'balls': 1}
+                                         'formations': 3, 'boots': 2, 'gloves': 1, 'balls': 1}
     assert s['source']['suspect_birthdates']
 
 
@@ -453,7 +453,8 @@ def test_selection_tree(client):
     op('tree', key=f'league:{fakegame.LEAGUE}', mode='all')
     assert node('nation:54')['node']['state'] == 'full'
     t = node(f'team:{fakegame.TEAM}')
-    assert [c['kind'] for c in t['children'][:3]] == ['stadium', 'ball', 'adboards'] and len(t['children']) == 19
+    assert [c['kind'] for c in t['children'][:4]] == ['stadium', 'ball', 'adboards', 'teamformation'] \
+        and len(t['children']) == 20 and t['children'][3]['state'] == 'full' and t['node']['count']['total'] == 19
     star = f'player:{fakegame.TEAM}:{fakegame.STAR}'
     assert [c['key'] for c in node(star)['children']] == [f'boot:{fakegame.TEAM}:{fakegame.STAR}']
     op('tree', key=f'boot:{fakegame.TEAM}:{fakegame.STAR}', mode='none')
@@ -520,3 +521,40 @@ def test_export_settings_stay_in_range(client):
     assert cfg['export_cores'] == (machine['cores'] or 1) and cfg['export_memory_percent'] == 10
     cfg = client.put('/api/settings', json={'export_cores': None, 'export_memory_percent': None}).json()
     assert cfg['export_cores'] is None and cfg['export_memory_percent'] is None
+
+
+def test_formations(client):
+    r = client.get('/api/formations').json()
+    assert [f['id'] for f in r['items']] == [8, 50, 60] and r['sort'] == 'id'
+    shared = client.get('/api/formations', params={'kind': 'shared'}).json()
+    assert [f['id'] for f in shared['items']] == [8, 60]
+    own, = client.get('/api/formations', params={'kind': 'team'}).json()['items']
+    assert own['id'] == 50 and own['team_id'] == fakegame.TEAM and own['team'] and own['team_count'] == 1
+    assert [f['id'] for f in client.get('/api/formations', params={'used': 'no'}).json()['items']] == [8]
+    assert [f['id'] for f in client.get('/api/formations', params={'q': 'wm'}).json()['items']] == [60]
+    assert sorted(client.get('/api/formations', params={'ids_only': True}).json()['ids']) == [8, 50, 60]
+    d = client.get('/api/formations/60').json()
+    assert d['name'] == 'WM' and d['shared'] and [t['id'] for t in d['teams']] == [fakegame.SMALL_TEAM]
+    assert d['columns']['position0'] == 0 and d['basket_key'] == 'oneformation:60' and not d['in_basket']
+    assert client.get('/api/formations/999').status_code == 404
+    team_tree = client.get('/api/tree', params={'key': f'team:{fakegame.SMALL_TEAM}'}).json()
+    shown, = [c for c in team_tree['children'] if c['kind'] == 'teamformation']  # shown only, with the team
+    assert shown['name'] == 'WM' and shown['locked'] and shown['state'] == 'none'
+
+    def op(name, **args):
+        return client.post('/api/basket', json={'op': name, 'args': args}).json()
+    assert op('add_formation', id=60)['formations'] == 1
+    assert client.get('/api/formations', params={'in_basket': 'yes'}).json()['total'] == 1
+    assert client.get('/api/basket').json()['formations'] == [{'id': 60, 'name': 'WM'}]
+    node = client.get('/api/tree', params={'key': 'group:formations'}).json()
+    assert node['node']['state'] == 'full' and [c['key'] for c in node['children']] == ['oneformation:60']
+    assert node['children'][0]['name'] == 'WM'
+    client.post('/api/basket', json={'op': 'tree', 'args': {'key': 'oneformation:50', 'mode': 'all'}})
+    assert client.get('/api/basket').json()['counts']['formations'] == 2
+    job = client.post('/api/export').json()  # formations alone are enough to export
+    wait(lambda: client.get(f'/api/export/{job["id"]}').json()['state'] != 'running')
+    result = client.get(f'/api/export/{job["id"]}').json()['result']
+    assert result['counts']['formations'] == 2 and result['counts']['teams'] == 0
+    assert op('remove_formation', id=60)['formations'] == 1
+    client.post('/api/basket', json={'op': 'tree', 'args': {'key': 'group:formations', 'mode': 'none'}})
+    assert client.get('/api/basket').json()['counts']['formations'] == 0

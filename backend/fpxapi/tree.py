@@ -6,12 +6,14 @@ Node keys (ids of the loaded game):
   team:<id>            its stadium, ball and board files (parts) and its roster
   player:<team>:<id>   a player of a team's roster (team 0 = a player that goes without a team); its boot and glove
   stadium:<team> ball:<team> adboards:<team>   parts of a team
+  teamformation:<team> the formation the team plays: shown only, it always goes with the team (no checkbox of its own;
+                       the destination decides what to do with it, never a package of a team without its formation)
   chants:<team>         the team's chant recordings
   chant:<team>:<id>     one recording picked for that team
   leagueboards:<id>    the board files of a league
   boot:<team>:<player> glove:<team>:<player>   parts of a player
-  onestadium:<id> adboard:<file name> gear:<boots|gloves|balls>:<code>   items picked on their own
-  group:<players|stadiums|adboards|boots|gloves|balls>   the items that go on their own, together
+  onestadium:<id> adboard:<file name> oneformation:<id> gear:<boots|gloves|balls>:<code>   items picked on their own
+  group:<players|stadiums|adboards|formations|boots|gloves|balls>   the items that go on their own, together
   root                 everything in the basket
 
 A part is left out by naming it in the basket's `off`: {"team:<id>": ["stadium", "ball", "adboards"],
@@ -25,7 +27,7 @@ from fpx import fifa14
 TEAM_PARTS = ('stadium', 'ball', 'adboards')
 PLAYER_PARTS = ('boot', 'glove')
 GEAR_COLUMN = {'boot': 'shoetypecode', 'glove': 'gkglovetypecode'}
-GROUPS = ('players', 'stadiums', 'adboards', 'boots', 'gloves', 'balls')
+GROUPS = ('players', 'stadiums', 'adboards', 'formations', 'boots', 'gloves', 'balls')
 OWNED_LISTS = ('stadiums', 'adboards', 'boots', 'gloves', 'balls')  # can go on their own or as a part of something
 MODES = ('all', 'none', 'only')
 
@@ -53,7 +55,7 @@ def parse(key: str) -> tuple[str, list]:
         raise ValueError(key)
     parts = rest.split(':')
     size = {'nation': 1, 'league': 1, 'team': 1, 'stadium': 1, 'ball': 1, 'adboards': 1, 'leagueboards': 1,
-            'chants': 1, 'onestadium': 1, 'player': 2, 'boot': 2, 'glove': 2}.get(kind)
+            'chants': 1, 'onestadium': 1, 'oneformation': 1, 'player': 2, 'boot': 2, 'glove': 2}.get(kind)
     if size is None or len(parts) != size or not all(p.isdigit() for p in parts):
         raise ValueError(key)
     return kind, [int(p) for p in parts]
@@ -132,6 +134,8 @@ class Tree:
                 return [f'onestadium:{sid}' for sid in self.d['stadiums']]
             if name == 'adboards':
                 return [f'adboard:{n}' for n in self.d['adboards']]
+            if name == 'formations':
+                return [f'oneformation:{fid}' for fid in self.d['formations']]
             return [f'gear:{name}:{c}' for c in self.d[name]]
         if kind == 'root':
             return self.root()
@@ -172,6 +176,8 @@ class Tree:
             return ids[0] in self.d['stadiums']
         if kind == 'adboard':
             return ids[0] in self.d['adboards']
+        if kind == 'oneformation':
+            return ids[0] in self.d['formations']
         if kind == 'gear':
             return ids[1] in self.d[ids[0]]
         return None
@@ -356,8 +362,9 @@ def set_node(d: dict, src: fifa14.Fifa14Source, key: str, mode: str) -> None:
         if _in_basket(d, pid):
             _set_off(d, f'player:{pid}', (kind,), mode == 'none')
         return
-    if kind in ('onestadium', 'adboard', 'gear'):
-        lst_name, item = {'onestadium': ('stadiums', ids[0]), 'adboard': ('adboards', ids[0])}.get(kind) or (ids[0], ids[1])
+    if kind in ('onestadium', 'adboard', 'oneformation', 'gear'):
+        lst_name, item = {'onestadium': ('stadiums', ids[0]), 'adboard': ('adboards', ids[0]),
+                          'oneformation': ('formations', ids[0])}.get(kind) or (ids[0], ids[1])
         lst = d[lst_name]
         if mode == 'none':
             d[lst_name] = [x for x in lst if x != item]
@@ -426,6 +433,17 @@ def package_counts(d: dict, src: fifa14.Fifa14Source, idx) -> dict[str, int]:
 
 # ---- what the screens show ----------------------------------------------------------------------------------------
 
+def formation_view(tree: Tree, tid: int) -> dict | None:
+    """The row of a team's formation in the tree: always on with the team and locked (the lineup positions of the
+    team are slots of it, so the team never goes without it)."""
+    f = tree.src.formation(tid)
+    if f is None:
+        return None
+    return {'key': f'teamformation:{tid}', 'kind': 'teamformation', 'id': f['id'], 'name': f['name'], 'detail': None,
+            'code': None, 'state': 'full' if tree.team(tid) is not None else 'none', 'count': None, 'shared': 0,
+            'locked': True}
+
+
 def node_view(tree: Tree, idx, key: str, with_inside: bool = False) -> dict:
     """One row of the tree: {key, kind, id, name, detail, code, state, count: {on, total} | None, shared}."""
     kind, ids = parse(key)
@@ -453,6 +471,8 @@ def node_view(tree: Tree, idx, key: str, with_inside: bool = False) -> dict:
         out['name'] = ', '.join(src.stadium_display_name(s) or f'#{s}' for s in src.team_stadiums.get(ids[0], []))
     elif kind == 'onestadium':
         out['name'] = name(idx.stadiums, ids[0])
+    elif kind == 'oneformation':
+        out['name'] = name(idx.formations, ids[0])
     elif kind == 'ball':
         code = tree.ball_code(ids[0])
         out['code'] = code

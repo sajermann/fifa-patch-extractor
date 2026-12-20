@@ -548,3 +548,22 @@ def test_stadium_dressings(src):
     team = next(t for t in pkg.manifest['teams'] if t['source_id'] == fakegame.TEAM)
     assert [(d['tournament'], d['stadium']) for d in team['dressings']] == [(None, None)]
     assert not [w for w in pkg.warnings if 'dressing' in w]
+
+
+def test_formations_on_their_own(src):
+    assert sorted(src.formations) == [8, 50, 60]
+    assert src.formation_teams == {50: [fakegame.TEAM], 60: [fakegame.SMALL_TEAM]}
+    own = src.formation_by_id(50)
+    assert own['team_id'] == fakegame.TEAM and not own['shared'] and own['name'] == '4-4-2'
+    assert src.formation_by_id(60)['team_id'] is None and src.formation_by_id(60)['shared']
+    assert src.formation_by_id(999) is None
+    pkg = package.build(src, Selection(formations=[60, 8, 999, 60]), Options(include_originals=False))
+    m = pkg.manifest
+    assert m['teams'] == [] and [f['source_id'] for f in m['formations']] == [60, 8]
+    shared, generic = m['formations']
+    assert shared['name'] == 'WM' and shared['shared'] and shared['team_id'] is None
+    assert shared['team_ids'] == [fakegame.SMALL_TEAM] and generic['team_ids'] == []
+    assert len(shared['positions']) == 11 and shared['positions'][0]['name'] == 'GK'
+    assert 'teamid' not in shared['row'] and 'formationid' not in shared['row']
+    assert 'formation 999: not in the game' in pkg.warnings
+    assert package.build(src, Selection(), Options()).manifest['formations'] == []  # nothing picked: none

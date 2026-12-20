@@ -9,7 +9,7 @@ export interface SourceStatus {
   database_from?: string
   language?: string
   languages?: string[]
-  counts?: { leagues: number; teams: number; players: number; nations: number; stadiums: number; adboards: number; boots?: number; gloves?: number; balls?: number }
+  counts?: { leagues: number; teams: number; players: number; nations: number; stadiums: number; adboards: number; formations?: number; boots?: number; gloves?: number; balls?: number }
   suspect_birthdates?: (string | null)[]
   warnings?: string[]
 }
@@ -40,6 +40,8 @@ export interface BasketCounts {
   nations: number
   stadiums: number
   adboards: number
+  /** formations picked on their own (missing before they existed) */
+  formations?: number
   leagues: number
   teams: number
   players: number
@@ -94,6 +96,8 @@ export interface TreeNode {
   count_files?: number
   /** asked with inside=true: how many leagues, teams and players of it go */
   inside?: { leagues: number; teams: number; players: number }
+  /** shown only: its checkbox follows the owner (a team's formation) */
+  locked?: boolean
 }
 
 export interface TreeView {
@@ -147,6 +151,33 @@ export interface AdboardDetail extends AdboardInfo {
 export interface BasketVia {
   names: string[]
   total: number
+}
+
+/** A row of the formations table (GET /api/formations): a shared one (team -1, any team may point at it) or a
+ * team's own. */
+export interface FormationRow extends BasketNode {
+  id: number
+  name: string
+  /** which of the source's generic formations it is (relativeformationid) */
+  base: number | null
+  shared: boolean
+  /** the 11 position codes and their names */
+  positions: number[]
+  position_names: string[]
+  /** the team the row belongs to (null = shared) */
+  team_id: number | null
+  team: string | null
+  /** teams that play it */
+  team_count: number
+  in_basket: boolean
+}
+
+export interface FormationDetail extends FormationRow {
+  /** the numeric columns of the row: positionN, offsetNx/y, attackingrole_N, defensiverole_N, attackingdirection_N... */
+  columns: Record<string, number>
+  /** the whole row of the database */
+  row: Record<string, unknown>
+  teams: TeamRow[]
 }
 
 export interface StadiumRow extends BasketNode {
@@ -471,6 +502,8 @@ export interface BasketView {
   stadiums: { id: number; name: string | null }[]
   /** board files picked on their own (file names; name null = the loaded game lacks it) */
   adboards: { id: string; name: string | null }[]
+  /** formations picked on their own (missing in older backends) */
+  formations?: { id: number; name: string | null }[]
   /** boots, gloves, balls picked on their own (found false = the loaded game lacks it; missing in older backends) */
   boots?: BasketGear[]
   gloves?: BasketGear[]
@@ -497,6 +530,7 @@ export interface SavedSelection {
   nations?: number
   stadiums?: number
   adboards?: number
+  formations?: number
   boots?: number
   gloves?: number
   balls?: number
@@ -505,7 +539,7 @@ export interface SavedSelection {
   players: number
 }
 
-export type ExportStep = 'prepare' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'nations' | 'adboards' | 'equipment' | 'write'
+export type ExportStep = 'prepare' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'nations' | 'adboards' | 'formations' | 'equipment' | 'write'
 
 /** An export and where it is (fpx.package.EXPORT_STEPS). */
 export interface ExportJob {

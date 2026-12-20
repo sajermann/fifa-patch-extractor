@@ -429,7 +429,25 @@ function Formation({ data }: { data: TeamDetail }) {
     if (p.code !== null) columns[`position${i}`] = p.code
   })
   return (
-    <Section title={f?.name ? `${t('squad.formation')}: ${f.name}` : t('squad.formation')} className="xl:sticky xl:top-0">
+    <Section
+      title={
+        f?.name ? (
+          <>
+            {t('squad.formation')}:{' '}
+            {f.id !== null ? (
+              <Link to={`/formations/${f.id}`} className="underline-offset-4 hover:underline">
+                {f.name}
+              </Link>
+            ) : (
+              f.name
+            )}
+          </>
+        ) : (
+          t('squad.formation')
+        )
+      }
+      className="xl:sticky xl:top-0"
+    >
       {f ? (
         <>
           <FormationPitch

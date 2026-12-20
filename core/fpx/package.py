@@ -49,6 +49,7 @@ class Selection:
     players: list[int] = field(default_factory=list)  # players that go without a team
     stadiums: list[int] = field(default_factory=list)  # stadiums picked on their own (go even without include_stadiums)
     adboards: list[str] = field(default_factory=list)  # board files picked on their own (file names, see all_adboards)
+    formations: list[int] = field(default_factory=list)  # rows of the formations table picked on their own (ids)
     # boots, goalkeeper gloves and balls picked on their own (codes; go even without include_equipment)
     boots: list[int] = field(default_factory=list)
     gloves: list[int] = field(default_factory=list)
@@ -78,7 +79,8 @@ class Options:
 
 
 # the steps an export goes through, in order (progress: see build() and write())
-EXPORT_STEPS = ('prepare', 'leagues', 'teams', 'players', 'stadiums', 'nations', 'adboards', 'equipment', 'write')
+EXPORT_STEPS = ('prepare', 'leagues', 'teams', 'players', 'stadiums', 'nations', 'adboards', 'formations', 'equipment',
+                'write')
 COMPRESS_LEVEL = 6  # zip deflate level (zipfile's default)
 
 
@@ -820,6 +822,15 @@ class _Builder:
             'raw': self.src.related_rows('stadiumid', sid, skip=STADIUM_RAW_SKIP),
         }
 
+    def formation(self, fid: int) -> dict | None:
+        """A row of the formations table picked on its own (a generic one of team -1 or a team's own)."""
+        found = self.src.formation_by_id(fid)
+        if found is None:
+            self.warnings.append(f'formation {fid}: not in the game')
+            return None
+        return {'source_id': fid, **{k: v for k, v in found.items() if k != 'id'},
+                'team_ids': self.src.formation_teams.get(fid, [])}
+
     def _names(self, kind: str, oid) -> str | None:
         """The name the progress shows (never fails: the id is shown instead)."""
         try:
@@ -833,6 +844,8 @@ class _Builder:
                 return self.src.stadium_display_name(oid)
             if kind == 'nation':
                 return self.src.nation_name(oid)
+            if kind == 'formation':
+                return (self.src.formations.get(oid) or {}).get('formationname')
         except Exception:  # noqa: BLE001 - only the progress text
             return None
         return str(oid) if kind == 'adboard' else None
@@ -865,9 +878,10 @@ class _Builder:
                          if self.opt.include_stadiums else set())
         stadium_count = len(team_stadiums | set(self.sel.stadiums))
         board_names = list(dict.fromkeys(self.sel.adboards))
+        formation_ids = list(dict.fromkeys(self.sel.formations))
         gear_codes = self.equipment_codes(list(self.sel.teams), player_ids)
         total = len(league_ids) + len(self.sel.teams) + len(player_ids) + stadium_count + len(board_names) + \
-            sum(len(c) for c in gear_codes.values())
+            len(formation_ids) + sum(len(c) for c in gear_codes.values())
         prog.send(total=total)
         pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
         try:
@@ -882,6 +896,7 @@ class _Builder:
             prog.send(total=prog.state['total'] + len(nation_ids))
             nations = self._run(prog, pool, 'nations', 'nation', nation_ids, self.nation)
             boards = self._run(prog, pool, 'adboards', 'adboard', board_names, self.adboard)
+            formations = self._run(prog, pool, 'formations', 'formation', formation_ids, self.formation)
             gear = self.all_equipment(gear_codes, prog, pool)
         finally:
             if pool:
@@ -911,6 +926,7 @@ class _Builder:
             'nations': nations,
             'stadiums': stadiums,
             'adboards': boards,
+            'formations': formations,
             'generic_parts': generic,
             **{EQUIPMENT_LISTS[k]: gear[k] for k in gear_files.KINDS},
         }

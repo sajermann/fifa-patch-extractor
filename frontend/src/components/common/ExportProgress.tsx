@@ -18,6 +18,7 @@ const STEP_LABELS: Record<ExportStep, MessageKey> = {
   stadiums: 'export.stepStadiums',
   nations: 'export.stepNations',
   adboards: 'export.stepAdboards',
+  formations: 'export.stepFormations',
   equipment: 'export.stepEquipment',
   write: 'export.stepWrite',
 }
@@ -28,6 +29,7 @@ const ITEM_LABELS: Record<string, MessageKey> = {
   stadium: 'export.itemStadium',
   nation: 'export.itemNation',
   adboard: 'export.itemAdboard',
+  formation: 'export.itemFormation',
   boot: 'export.itemBoot',
   glove: 'export.itemGlove',
   ball: 'export.itemBall',

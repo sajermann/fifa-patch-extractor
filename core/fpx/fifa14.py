@@ -289,29 +289,59 @@ class Fifa14Source:
         self.stadium_custom_names = {r['teamid']: r['stadiumcustomname'] for r in self.rows('stadiumassignments')
                                      if r.get('stadiumcustomname')}
 
-    def formation(self, tid: int) -> dict | None:
-        """The formation the team plays: the shared one its teamformationteamstylelinks row points at (`shared`:
-        a formation of team -1, which other teams may use too), else its own row. Name, which of the source's
-        generic formations it is (base), its 11 positions (code, name, x/y on the pitch: 0-1, own goal at y 0) and
-        the whole row (`row`: every column but teamid and formationid)."""
-        row, shared = None, False
+    def _team_formation_row(self, tid: int) -> dict | None:
+        """The formations row the team plays: the one its teamformationteamstylelinks row points at, else its own."""
         if 'teamformationteamstylelinks' in self.tables:
             link = next(iter(self._by('teamformationteamstylelinks', 'teamid').get(tid, [])), None)
             if link is not None:
                 row = next(iter(self._by('formations', 'formationid').get(link.get('formationid'), [])), None)
-                shared = row is not None and row.get('teamid') == -1
-        if row is None:
-            row = next((r for r in self._by('formations', 'teamid').get(tid, [])), None)
-        if row is None:
-            return None
+                if row is not None:
+                    return row
+        return next((r for r in self._by('formations', 'teamid').get(tid, [])), None)
+
+    @staticmethod
+    def _formation_view(row: dict) -> dict:
         positions = []
         for i in range(11):
             code = row.get(f'position{i}')
             positions.append({'code': code, 'name': position_name(code),
                               'x': row.get(f'offset{i}x'), 'y': row.get(f'offset{i}y')})
+        owner = row.get('teamid')
         return {'id': row.get('formationid'), 'name': row.get('formationname'), 'base': row.get('relativeformationid'),
-                'shared': shared, 'positions': positions,
+                'shared': owner == -1, 'positions': positions,
                 'row': {k: v for k, v in row.items() if k not in ('teamid', 'formationid')}}
+
+    def formation(self, tid: int) -> dict | None:
+        """The formation the team plays: the shared one its teamformationteamstylelinks row points at (`shared`:
+        a formation of team -1, which other teams may use too), else its own row. Name, which of the source's
+        generic formations it is (base), its 11 positions (code, name, x/y on the pitch: 0-1, own goal at y 0) and
+        the whole row (`row`: every column but teamid and formationid)."""
+        row = self._team_formation_row(tid)
+        return None if row is None else self._formation_view(row)
+
+    @cached_property
+    def formations(self) -> dict[int, dict]:
+        """{formationid: row} of every row of the formations table."""
+        return {r['formationid']: r for r in self.rows('formations') if isinstance(r.get('formationid'), int)}
+
+    @cached_property
+    def formation_teams(self) -> dict[int, list[int]]:
+        """{formationid: [team ids]} of the teams that play each formation (formation())."""
+        out: dict[int, list[int]] = {}
+        for tid in self.teams:
+            row = self._team_formation_row(tid)
+            if row is not None:
+                out.setdefault(row.get('formationid'), []).append(tid)
+        return out
+
+    def formation_by_id(self, fid: int) -> dict | None:
+        """One row of the formations table as formation() gives a team's, with `team_id`: the team the row belongs
+        to (None for a shared one, team -1)."""
+        row = self.formations.get(fid)
+        if row is None:
+            return None
+        owner = row.get('teamid')
+        return {**self._formation_view(row), 'team_id': owner if isinstance(owner, int) and owner >= 0 else None}
 
     def tables_with(self, column: str) -> list[str]:
         return [name for name, t in self.tables.items() if column in t['fields']]

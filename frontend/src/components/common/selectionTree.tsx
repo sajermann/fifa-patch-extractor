@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AudioLines, Building2, Check, ChevronDown, ChevronRight, Folder, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
+import { AudioLines, Building2, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from '@/lib/notify'
 import {
@@ -77,6 +77,8 @@ function nodeName(n: TreeNode, t: T): string {
   switch (n.kind) {
     case 'stadium':
       return named('tree.stadium', n.name)
+    case 'teamformation':
+      return named('tree.formation', n.name)
     case 'ball':
       return named('tree.ball', n.name, n.code)
     case 'boot':
@@ -113,7 +115,7 @@ function NodePicture({ n }: { n: TreeNode }) {
     const list = n.kind === 'gear' ? String(n.key.split(':')[1]) : GEAR_LIST[n.kind]
     return <EquipmentImage kind={list} code={n.code} size={64} className={box} />
   }
-  const Icon = n.kind === 'stadium' || n.kind === 'onestadium' ? Building2 : n.kind.includes('boards') || n.kind === 'adboard' ? RectangleHorizontal : Folder
+  const Icon = n.kind === 'stadium' || n.kind === 'onestadium' ? Building2 : n.kind.includes('boards') || n.kind === 'adboard' ? RectangleHorizontal : n.kind === 'oneformation' || n.kind === 'teamformation' ? LayoutGrid : Folder
   return <Icon className="size-4 shrink-0 text-muted-foreground" />
 }
 
@@ -126,12 +128,13 @@ const KIND_BADGE: Record<string, [MessageKey, string]> = {
   stadium: ['tree.kind.stadium', 'bg-orange-500/15 text-orange-700 dark:text-orange-300'],
   ball: ['tree.kind.ball', 'bg-rose-500/15 text-rose-700 dark:text-rose-300'],
   adboards: ['tree.kind.adboards', 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'],
+  formation: ['tree.kind.formation', 'bg-teal-500/15 text-teal-700 dark:text-teal-300'],
   chant: ['tree.kind.chant', 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'],
   boot: ['tree.kind.boot', 'bg-lime-500/15 text-lime-700 dark:text-lime-300'],
   glove: ['tree.kind.glove', 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300'],
   group: ['tree.kind.group', 'bg-muted text-muted-foreground'],
 }
-const BADGE_OF: Record<string, string> = { onestadium: 'stadium', leagueboards: 'adboards', adboard: 'adboards', chants: 'chant' }
+const BADGE_OF: Record<string, string> = { onestadium: 'stadium', oneformation: 'formation', teamformation: 'formation', leagueboards: 'adboards', adboard: 'adboards', chants: 'chant' }
 
 function KindBadge({ n }: { n: TreeNode }) {
   const { t } = useI18n()
@@ -197,7 +200,11 @@ function TreeRow({ node, depth, defaultOpen = false }: { node: TreeNode; depth: 
   const toggle = () => void op.set(node.key, node.state === 'full' ? 'none' : 'all').catch(() => {})
   return (
     <>
-      <div className="flex min-h-9 items-center gap-2 border-b py-1 pr-3 hover:bg-muted/50" style={{ paddingLeft: 8 + depth * 22 }}>
+      <div
+        className="flex min-h-9 items-center gap-2 border-b py-1 pr-3 hover:bg-muted/50"
+        style={{ paddingLeft: 8 + depth * 22 }}
+        title={node.locked ? t('tree.formationLocked') : undefined}
+      >
         {hasInside ? (
           <button
             type="button"
@@ -211,7 +218,7 @@ function TreeRow({ node, depth, defaultOpen = false }: { node: TreeNode; depth: 
         ) : (
           <span className="w-5 shrink-0" />
         )}
-        <TreeBox state={node.state} onClick={toggle} disabled={op.pending} label={node.state === 'full' ? t('basket.remove') : t('basket.add')} />
+        <TreeBox state={node.state} onClick={toggle} disabled={op.pending || node.locked} label={node.state === 'full' ? t('basket.remove') : t('basket.add')} />
         <KindBadge n={node} />
         <NodePicture n={node} />
         <button type="button" className="min-w-0 truncate text-left text-sm" onClick={() => hasInside && setOpen(!open)}>

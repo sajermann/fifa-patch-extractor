@@ -56,7 +56,7 @@ game/<game path>                   files as the game reads them (chunked contain
                                        // out one by one (that team's adboards are then empty, and so on)
   "credits": { "text": "…", "url": "https://…" } | null,
   "leagues": [League], "teams": [Team], "players": [Player], "nations": [Nation], "stadiums": [Stadium],
-  "adboards": [Adboard],
+  "adboards": [Adboard], "formations": [Formation],
   "boots": [Equipment], "gloves": [Equipment], "balls": [Equipment]
 }
 ```
@@ -187,6 +187,21 @@ The board files picked on their own (the ones of the exported teams and leagues 
 A board picture is 512x1024 in the game: 16 bands of 512x64, one ad per band (top to bottom). Teams' and leagues'
 `adboards` are left empty when `includes_adboards` is false, or when the user left that team's or league's boards
 out.
+
+### Formation
+
+The rows of the `formations` table picked on their own (a team's formation goes inside the team, in its
+`formation`). Missing in packages made before them: read as an empty list.
+
+| field | meaning |
+|---|---|
+| `source_id` | the `formationid` of the row in the source |
+| `name`, `base` | `formationname` and `relativeformationid` (which of the source's generic formations it is) |
+| `shared` | true for a row of team -1 (a formation any team may point at, `teamformationteamstylelinks`) |
+| `team_id` | the team the row belongs to (`teamid`), null for a shared one |
+| `team_ids` | the source's teams that play it (the ones whose team `formation` is this row) |
+| `positions` | the 11 places, as in the team's `formation`: `{code, name, x, y}`, 0-1 with the own goal at y 0 |
+| `row` | every column of the row but `teamid` and `formationid` (roles, run directions, offsets…) |
 
 ### Equipment (boots, gloves, balls)
 

@@ -102,6 +102,7 @@ class SourceHolder:
                 'languages': src.languages(),
                 'counts': {'leagues': len(src.leagues), 'teams': len(src.teams), 'players': len(src.players),
                            'nations': len(src.nations), 'stadiums': len(src.stadiums), 'adboards': len(src.all_adboards),
+                           'formations': len(src.formations),
                            **{kind: len(rows) for kind, rows in self.index.equipment.items()}},
                 'suspect_birthdates': [fifa14.to_date(d) for d in sorted(src.suspect_birthdates)],
                 'warnings': src.warnings,
@@ -114,10 +115,10 @@ class SourceHolder:
 def empty_basket() -> dict:
     """nations: [ids]; leagues: [ids]; teams: {"<id>": {"players": [ids], "crest_no_background": bool, "chants": [ids]}}; players:
     [ids] that go without a team; stadiums: [ids] picked on their own; adboards: [board file names] picked on their
-    own; boots, gloves, balls: [codes] picked on their own; off: the parts left out of a team, league or player
+    own; formations: [ids of formations rows] picked on their own; boots, gloves, balls: [codes] picked on their own; off: the parts left out of a team, league or player
     (see tree.py); form: the export screen's fields."""
     return {'nations': [], 'leagues': [], 'teams': {}, 'players': [], 'stadiums': [], 'adboards': [],
-            'boots': [], 'gloves': [], 'balls': [], 'off': {},
+            'formations': [], 'boots': [], 'gloves': [], 'balls': [], 'off': {},
             'form': {'patch_name': '', 'credits': '', 'credits_url': '', 'include_originals': True,
                      'include_stadiums': True, 'include_adboards': True, 'include_equipment': True}}
 
@@ -146,6 +147,8 @@ class Basket:
             out['players'] = [i for i in data.get('players', []) if isinstance(i, int)]
             out['stadiums'] = [i for i in data.get('stadiums', []) if isinstance(i, int)]  # missing in older baskets
             out['adboards'] = [i for i in data.get('adboards', []) if isinstance(i, str)]  # missing in older baskets
+            out['formations'] = [i for i in data.get('formations', [])  # missing in older baskets
+                                 if isinstance(i, int) and not isinstance(i, bool)]
             for kind in EQUIPMENT_LISTS:  # missing in older baskets
                 out[kind] = [i for i in data.get(kind, []) if isinstance(i, int) and not isinstance(i, bool)]
             off = data.get('off')  # missing in older baskets
@@ -210,6 +213,15 @@ class Basket:
 
     def _op_remove_adboard(self, src, id: str):
         self.data['adboards'] = [i for i in self.data['adboards'] if i != id]
+
+    def _op_add_formation(self, src, id: int):
+        if isinstance(id, bool) or not isinstance(id, int):
+            raise ValueError('id')
+        if id not in self.data['formations']:
+            self.data['formations'].append(id)
+
+    def _op_remove_formation(self, src, id: int):
+        self.data['formations'] = [i for i in self.data['formations'] if i != id]
 
     def _op_add_equipment(self, src, kind: str, id: int):
         """A boot, glove or ball on its own (kind: boots | gloves | balls; id: its code)."""
@@ -323,6 +335,7 @@ class Basket:
             players=list(self.data['players']),
             stadiums=list(self.data['stadiums']),
             adboards=list(self.data['adboards']),
+            formations=list(self.data['formations']),
             **{kind: list(self.data[kind]) for kind in EQUIPMENT_LISTS})
 
 
@@ -379,6 +392,7 @@ class Selections:
                 'leagues': len(b.get('leagues') or []), 'teams': len(teams),
                 'stadiums': len(b.get('stadiums') or []),
                 'adboards': len(b.get('adboards') or []),
+                'formations': len(b.get('formations') or []),
                 **{kind: len(b.get(kind) or []) for kind in EQUIPMENT_LISTS},
                 'players': len(players)}
 
@@ -473,7 +487,7 @@ class Exports:
             m = pkg.manifest
             job.result = {'name': file_name, 'path': path, 'size': os.path.getsize(path), 'warnings': pkg.warnings,
                           'counts': {k: len(m[k]) for k in ('nations', 'leagues', 'teams', 'players', 'stadiums', 'adboards',
-                                                                   'boots', 'gloves', 'balls')}}
+                                                                   'formations', 'boots', 'gloves', 'balls')}}
             job.state = 'done'
             log.info('export: %s in %.1f s with %s thread(s)', file_name, time.time() - job.started_at, job.workers)
         except package.ExportCancelled:

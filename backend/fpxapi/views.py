@@ -50,6 +50,7 @@ class Index:
         self.players = {pid: self._player(pid) for pid in src.players}
         self.stadiums = {sid: self._stadium_row(sid) for sid in src.stadiums}
         self.adboards = {name: self._adboard_row(b) for name, b in src.all_adboards.items()}
+        self.formations = {fid: self._formation_row(fid) for fid in src.formations}
         # boots, gloves, balls: {code: row}
         self.equipment = {EQUIPMENT_LISTS[k]: {c: self._equipment_row(i) for c, i in equipment.items(src, k).items()}
                           for k in equipment.KINDS}
@@ -62,6 +63,8 @@ class Index:
                                            *(self.src.stadium_custom_names.get(t, '') for t in
                                              self.src.stadium_teams.get(i, []))])) for i in self.stadiums},
             'adboards': {i: fold(' '.join(str(v) for v in r.values() if v is not None)) for i, r in self.adboards.items()},
+            'formations': {i: fold(f"{i} {r['name'] or ''} {r['team'] or ''} {' '.join(r['position_names'])}")
+                           for i, r in self.formations.items()},
             **{kind: {c: fold(f"{c} {r['name'] or ''}") for c, r in rows.items()} for kind, rows in self.equipment.items()},
         }
 
@@ -82,6 +85,22 @@ class Index:
             'player_count': self.nation_players.get(nid, 0),
             'national_team_id': team if isinstance(team, int) and team > 0 else None,
             'has_flag': self.src.flag_path(nid) is not None,
+        }
+
+    def _formation_row(self, fid: int) -> dict:
+        f = self.src.formation_by_id(fid)
+        owner = f['team_id']
+        team = self.teams.get(owner) if owner is not None else None
+        return {
+            'id': fid,
+            'name': f['name'] or f'#{fid}',
+            'base': f['base'],
+            'shared': f['shared'],
+            'positions': [p['code'] for p in f['positions']],
+            'position_names': [p['name'] or str(p['code']) for p in f['positions']],
+            'team_id': owner,
+            'team': team['name'] if team else (f'#{owner}' if owner is not None else None),
+            'team_count': len(self.src.formation_teams.get(fid, [])),
         }
 
     def _stadium_row(self, sid: int) -> dict:
@@ -229,6 +248,7 @@ SORTS = {
     **{kind: {'name', 'id', 'wearers'} for kind in EQUIPMENT_KIND},
     'adboards': {'id', 'kind', 'team', 'league', 'tournament'},
     'stadiums': {'name', 'id', 'capacity', 'country', 'team_count'},
+    'formations': {'name', 'id', 'team', 'team_count'},
     'nations': {'name', 'id', 'confederation', 'league_count', 'player_count'},
     'leagues': {'name', 'id', 'level', 'country', 'team_count', 'adboard_count'},
     'teams': {'name', 'id', 'overall', 'league', 'player_count', 'kit_count'},
@@ -236,7 +256,7 @@ SORTS = {
                 'height'},
 }
 DEFAULT_SORT = {**{kind: ('id', 'asc') for kind in EQUIPMENT_KIND},
-                'adboards': ('id', 'asc'), 'stadiums': ('name', 'asc'), 'nations': ('name', 'asc'), 'leagues': ('name', 'asc'), 'teams': ('name', 'asc'), 'players': ('overall', 'desc')}
+                'adboards': ('id', 'asc'), 'formations': ('id', 'asc'), 'stadiums': ('name', 'asc'), 'nations': ('name', 'asc'), 'leagues': ('name', 'asc'), 'teams': ('name', 'asc'), 'players': ('overall', 'desc')}
 
 
 def page(rows: list[dict], kind: str, sort: str | None, direction: str | None, page_no: int, size: int) -> dict:

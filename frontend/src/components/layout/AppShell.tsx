@@ -1,4 +1,4 @@
-import { Footprints, FolderOpen, Globe, Hand, Heart, Landmark, Loader2, Megaphone, Package, Settings, Shield, Trophy, Users, Volleyball } from 'lucide-react'
+import { Footprints, FolderOpen, Globe, Hand, Heart, Landmark, LayoutGrid, Loader2, Megaphone, Package, Settings, Shield, Trophy, Users, Volleyball } from 'lucide-react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useI18n, type MessageKey } from '@/i18n'
@@ -17,13 +17,14 @@ const NAV: { to: string; label: MessageKey; icon: typeof Trophy }[] = [
   { to: '/teams', label: 'nav.teams', icon: Shield },
   { to: '/players', label: 'nav.players', icon: Users },
   { to: '/stadiums', label: 'nav.stadiums', icon: Landmark },
+  { to: '/formations', label: 'nav.formations', icon: LayoutGrid },
   { to: '/adboards', label: 'nav.adboards', icon: Megaphone },
   { to: '/boots', label: 'nav.boots', icon: Footprints },
   { to: '/gloves', label: 'nav.gloves', icon: Hand },
   { to: '/balls', label: 'nav.balls', icon: Volleyball },
 ]
 
-type CountKey = 'nations' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'adboards' | 'boots' | 'gloves' | 'balls'
+type CountKey = 'nations' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'adboards' | 'formations' | 'boots' | 'gloves' | 'balls'
 
 function NavItem({ to, label, icon: Icon, extra }: { to: string; label: MessageKey; icon: typeof Trophy; extra?: React.ReactNode }) {
   const { t } = useI18n()
@@ -65,7 +66,7 @@ export function AppShell() {
   const { pathname } = useLocation()
   const basket = status?.basket
   const gear = basket ? (basket.boots ?? 0) + (basket.gloves ?? 0) + (basket.balls ?? 0) : 0
-  const total = basket ? basket.nations + basket.leagues + basket.teams + basket.players + basket.stadiums + (basket.adboards ?? 0) + gear : 0
+  const total = basket ? basket.nations + basket.leagues + basket.teams + basket.players + basket.stadiums + (basket.adboards ?? 0) + (basket.formations ?? 0) + gear : 0
   const source = status?.source
   return (
     <div className="flex h-svh overflow-hidden">
@@ -135,7 +136,7 @@ export function AppShell() {
           </span>
           {basket && total > 0 && (
             <NavLink to="/export" className="text-xs text-muted-foreground hover:text-foreground">
-              {t('header.basket', { boots: basket.boots ?? 0, gloves: basket.gloves ?? 0, balls: basket.balls ?? 0, adboards: basket.adboards ?? 0, stadiums: basket.stadiums, nations: basket.nations, leagues: basket.leagues, teams: basket.teams, players: basket.players })}
+              {t('header.basket', { boots: basket.boots ?? 0, gloves: basket.gloves ?? 0, balls: basket.balls ?? 0, adboards: basket.adboards ?? 0, formations: basket.formations ?? 0, stadiums: basket.stadiums, nations: basket.nations, leagues: basket.leagues, teams: basket.teams, players: basket.players })}
             </NavLink>
           )}
           <NotificationBell />
