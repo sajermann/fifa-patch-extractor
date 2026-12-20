@@ -9,7 +9,7 @@ export interface SourceStatus {
   database_from?: string
   language?: string
   languages?: string[]
-  counts?: { leagues: number; teams: number; players: number; nations: number; stadiums: number; adboards: number; formations?: number; boots?: number; gloves?: number; balls?: number }
+  counts?: { leagues: number; teams: number; players: number; nations: number; stadiums: number; adboards: number; formations?: number; boots?: number; gloves?: number; balls?: number; eyes?: number; hair?: number; beards?: number; number_fonts?: number; name_fonts?: number }
   suspect_birthdates?: (string | null)[]
   warnings?: string[]
 }
@@ -49,6 +49,12 @@ export interface BasketCounts {
   boots?: number
   gloves?: number
   balls?: number
+  /** generic eyes, hair and beards and kit fonts picked on their own (missing before they existed) */
+  eyes?: number
+  hair?: number
+  beards?: number
+  number_fonts?: number
+  name_fonts?: number
 }
 
 export interface Status {
@@ -391,7 +397,7 @@ export interface TeamDetail extends TeamRow {
   /** the team's ball (teams.balltype), null = none */
   ball: EquipmentRef | null
   /** the team's parts in the basket: full = they go, none = left out, null = the team has none */
-  basket_parts: Record<'stadium' | 'ball' | 'adboards', TreeState | null>
+  basket_parts: Record<'stadium' | 'ball' | 'adboards', TreeState | null> & { fonts?: TreeState | null }
 }
 
 export interface TeamChant {
@@ -432,8 +438,12 @@ export interface PlayerDetail extends PlayerRow {
   /** the boot and goalkeeper glove he wears (null = none; missing in older backends) */
   boot?: EquipmentRef | null
   glove?: EquipmentRef | null
+  /** the generic eyes, hair and beard the game shows on him (null = his face has its own, or none) */
+  eyes?: EquipmentRef | null
+  hair?: EquipmentRef | null
+  beard?: EquipmentRef | null
   /** his parts in the basket (the selection tree's nodes): full | none, or null = he has none */
-  basket_parts?: { boot: TreeState | null; glove: TreeState | null }
+  basket_parts?: { boot: TreeState | null; glove: TreeState | null; eyes?: TreeState | null; hair?: TreeState | null; beard?: TreeState | null }
   raw: Raw
 }
 
@@ -465,7 +475,13 @@ export interface Options {
 }
 
 /** The boots, goalkeeper gloves and balls lists (their basket keys and URLs too). */
-export type EquipmentKind = 'boots' | 'gloves' | 'balls'
+export type GearKind = 'boots' | 'gloves' | 'balls'
+/** The generic eyes, hair and beards and the kit fonts lists (their basket keys too). */
+export type LookKind = 'eyes' | 'hair' | 'beards' | 'number_fonts' | 'name_fonts'
+/** Every list of items picked on their own the same way: equipment and looks. */
+export type EquipmentKind = GearKind | LookKind
+export const LOOK_KINDS: LookKind[] = ['eyes', 'hair', 'beards', 'number_fonts', 'name_fonts']
+export const isLook = (kind: string): kind is LookKind => (LOOK_KINDS as string[]).includes(kind)
 
 /** A boot, glove or ball of the game (`id` = its code in the players' / teams' rows). */
 export interface EquipmentRow extends BasketNode {
@@ -481,10 +497,11 @@ export interface EquipmentRow extends BasketNode {
   basket_via: BasketVia | null
 }
 
-export type EquipmentDetail = EquipmentRow & {
-  mesh: string
-  textures: string[]
-} & ({ players: Ref[] } | { teams: Ref[] })
+export type EquipmentDetail = EquipmentRow & (
+  | { mesh: string; textures: string[] }
+  /** a generic eyes, hair or beard or a kit font: its files' names (number fonts: also their color codes) */
+  | { file_names: string[]; colors: number[] | null }
+) & ({ players: Ref[] } | { teams: Ref[] })
 
 export interface BasketForm {
   patch_name: string
@@ -508,6 +525,11 @@ export interface BasketView {
   boots?: BasketGear[]
   gloves?: BasketGear[]
   balls?: BasketGear[]
+  eyes?: BasketGear[]
+  hair?: BasketGear[]
+  beards?: BasketGear[]
+  number_fonts?: BasketGear[]
+  name_fonts?: BasketGear[]
   leagues: { id: number; name: string | null }[]
   teams: { id: number; name: string | null; players: number; roster: number | null; crest_no_background: boolean }[]
   players: { id: number; name: string | null }[]
@@ -534,12 +556,17 @@ export interface SavedSelection {
   boots?: number
   gloves?: number
   balls?: number
+  eyes?: number
+  hair?: number
+  beards?: number
+  number_fonts?: number
+  name_fonts?: number
   leagues: number
   teams: number
   players: number
 }
 
-export type ExportStep = 'prepare' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'nations' | 'adboards' | 'formations' | 'equipment' | 'write'
+export type ExportStep = 'prepare' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'nations' | 'adboards' | 'formations' | 'equipment' | 'looks' | 'write'
 
 /** An export and where it is (fpx.package.EXPORT_STEPS). */
 export interface ExportJob {
@@ -566,7 +593,7 @@ export interface ExportJob {
     path: string
     size: number
     warnings: string[]
-    counts: { nations: number; leagues: number; teams: number; players: number; stadiums?: number; adboards?: number; boots?: number; gloves?: number; balls?: number }
+    counts: { nations: number; leagues: number; teams: number; players: number; stadiums?: number; adboards?: number; boots?: number; gloves?: number; balls?: number; eyes?: number; hair?: number; beards?: number; number_fonts?: number; name_fonts?: number }
   } | null
 }
 

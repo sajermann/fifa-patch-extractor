@@ -6,7 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/api/client'
-import type { AccessoryPlace, AccessoryPlaces, PlayerDetail } from '@/api/types'
+import type { AccessoryPlace, AccessoryPlaces, EquipmentKind, PlayerDetail } from '@/api/types'
+import { equipmentPath } from '@/lib/equipment'
 import { Badge, BasketCheck, Facts, OverallBadge, Rating, RawTable, Section } from '@/components/common/detail'
 import { Crest, EquipmentImage, Flag, Photo } from '@/components/common/pictures'
 import { Preview3D } from '@/components/common/Preview3D'
@@ -114,6 +115,12 @@ export function PlayerPage() {
         </TabsContent>
         <TabsContent value="look">
           <LookTab data={data}>
+            {/* the generic eyes, hair and beard the game shows on him: each can stay out of the package */}
+            <div className="grid items-start gap-4 lg:grid-cols-3">
+              <Gear data={data} kind="eyes" />
+              <Gear data={data} kind="hair" />
+              <Gear data={data} kind="beard" />
+            </div>
             <Section title={t('section.appearanceCodes')}>
               <p className="mb-3 text-xs text-muted-foreground">{t('players.appearanceHint')}</p>
               <Facts items={Object.entries(data.appearance).map(([k, v]) => [<span key={k} className="font-mono text-xs">{k}</span>, v])} />
@@ -284,14 +291,18 @@ function Accessories({ view }: { view: AccessoryPlaces }) {
 
 const GOALKEEPER = 0 // the position code of a goalkeeper
 
-/** The boot or goalkeeper glove the player wears, read-only, laid out as the FIFA 14 Studio's card (EquipmentChoice),
- * with whether it goes in the package (as the team's ball on its Others tab). */
-function Gear({ data, kind }: { data: PlayerDetail; kind: 'boot' | 'glove' }) {
+type PlayerPart = 'boot' | 'glove' | 'eyes' | 'hair' | 'beard'
+const PART_TEXTS: Record<PlayerPart, string> = { boot: 'playerBoots', glove: 'playerGloves', eyes: 'playerEyes', hair: 'playerHair', beard: 'playerBeard' }
+const PART_LIST: Record<PlayerPart, EquipmentKind> = { boot: 'boots', glove: 'gloves', eyes: 'eyes', hair: 'hair', beard: 'beards' }
+
+/** The boot, goalkeeper glove, or generic eyes, hair or beard of the player, read-only, laid out as the FIFA 14
+ * Studio's card (EquipmentChoice), with whether it goes in the package (as the team's ball on its Others tab). */
+function Gear({ data, kind }: { data: PlayerDetail; kind: PlayerPart }) {
   const { t } = useI18n()
-  const tx = (key: string) => t(`${kind === 'boot' ? 'playerBoots' : 'playerGloves'}.${key}` as MessageKey)
+  const tx = (key: string) => t(`${PART_TEXTS[kind]}.${key}` as MessageKey)
   const item = data[kind] ?? null
-  const name = item && (item.name ?? t('equipment.unnamed', { code: item.code }))
-  const list = kind === 'boot' ? 'boots' : 'gloves'
+  const list = PART_LIST[kind]
+  const name = item && (item.name ?? t(`${list}.itemName` as MessageKey, { code: item.code }))
   const state = data.basket_parts?.[kind] ?? null
   const notKeeper = kind === 'glove' && !!item && data.positions[0]?.code !== GOALKEEPER
   return (
@@ -304,14 +315,14 @@ function Gear({ data, kind }: { data: PlayerDetail; kind: 'boot' | 'glove' }) {
       <div className="grid grid-cols-1 gap-3">
         <div className="flex items-center gap-3 rounded-lg border p-3">
           {item ? (
-            <EquipmentImage kind={list} code={item.code} size={128} className="h-12 w-20 shrink-0 object-contain" />
+            <EquipmentImage kind={list} code={item.code} size={128} className={cn('h-12 shrink-0 object-contain', kind === 'boot' || kind === 'glove' ? 'w-20' : 'w-12')} />
           ) : (
             <div className="h-12 w-20 shrink-0 rounded-md bg-muted" />
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">
               {item && item.found !== false ? (
-                <Link to={`/${list}/${item.code}`} state={{ origin: data.name }} className="underline-offset-2 hover:underline">
+                <Link to={equipmentPath(list, item.code)} state={{ origin: data.name }} className="underline-offset-2 hover:underline">
                   {name}
                 </Link>
               ) : (

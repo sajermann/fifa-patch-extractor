@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from . import settings  # noqa: I001 - first: it puts the core folder on the path
 
-from fpx import (equipment, fifa14, images, kitfonts, kitlook, kitprint, package, preview, rx3, stadium3d,  # noqa: E402
+from fpx import (equipment, fifa14, images, kitfonts, kitlook, kitprint, looks, package, preview, rx3, stadium3d,  # noqa: E402
                  workers)
 
 from . import chant_preview, dialogs, tree, views  # noqa: E402
@@ -329,6 +329,8 @@ def equipment_detail(kind: str, code: int):
     row = idx.equipment[kind].get(code)
     if row is None:
         raise ApiError(404, 'not_found')
+    if one in looks.KINDS:
+        return _look_detail(src, idx, kind, one, code, row)
     files = equipment.code_files(one, code, src.files.list(equipment.folder(one)))
     table, column, *_ = equipment.EQUIPMENT[one]
     raw_rows, summaries = (src.teams, idx.teams) if table == 'teams' else (src.players, idx.players)
@@ -338,6 +340,23 @@ def equipment_detail(kind: str, code: int):
             'mesh': equipment.mesh_path(one, code).rsplit('/', 1)[-1],
             'textures': [path.rsplit('/', 1)[-1] for path in files if path.endswith('_textures.rx3')],
             table: users}
+
+
+def _look_detail(src, idx, kind: str, one: str, code: int, row: dict) -> dict:
+    """A generic eyes, hair or beard or a kit font: its files and the players (fonts: teams) that use it."""
+    files = looks.code_files(one, code, looks.listing(src, one))
+    if one in looks.PLAYER_KINDS:
+        column = looks.COLUMN[one]
+        users = [{'id': pid, 'name': idx.players[pid]['name']} for pid, raw in src.players.items()
+                 if raw.get(column) == code and pid in idx.players]
+        table = 'players'
+    else:
+        users = [{'id': tid, 'name': idx.teams[tid]['name']} for tid in src.teams
+                 if tid in idx.teams and code in looks.team_fonts(src, tid)[one]]
+        table = 'teams'
+    users.sort(key=lambda user: (views.fold(user['name']), user['id']))
+    return {**_with_basket(kind, [row])[0], 'file_names': [path.rsplit('/', 1)[-1] for path in files],
+            'colors': looks.colors(files) if one == 'numberfont' else None, table: users}
 
 
 @app.get('/api/leagues')
@@ -689,6 +708,8 @@ def player_detail(pid: int):
         # player's parts in the selection tree: full | none, or None = he has none)
         'boot': _equipment_ref(idx, 'boots', gear['boot']),
         'glove': _equipment_ref(idx, 'gloves', gear['glove']),
+        # the generic eyes, hair and beard the game shows on him (None: his face has its own, or none)
+        **{k: _equipment_ref(idx, tree.PART_LIST[k], gear[k]) for k in looks.PLAYER_KINDS},
         'basket_parts': {k: t.state(base['basket_key'].replace('player:', f'{k}:', 1)) if gear[k] else None
                          for k in tree.PLAYER_PARTS},
         'names': src.player_names(pid),
@@ -850,6 +871,8 @@ def equipment_image(kind: str, code: int, size: Optional[int] = None):
     if one is None or code not in idx.equipment[kind]:
         raise ApiError(404, 'not_found')
     width = _size(size) or 512
+    if one in looks.KINDS:
+        return _png(('equipment', kind, code, width), lambda: _look_image(src, one, code))
 
     def make():
         mesh_path = equipment.mesh_path(one, code)
@@ -870,6 +893,21 @@ def equipment_image(kind: str, code: int, size: Optional[int] = None):
                 return None
         return _drawn_on_disk(f'{one}|{code}|{width}|{mesh_stamp}|{texture_stamp}', draw)
     return _png(('equipment', kind, code, width), make)
+
+
+def _look_image(src, one: str, code: int) -> bytes | None:
+    """A generic eyes, hair or beard (on the model head) or a kit font, drawn from its files (saved on disk: a head
+    takes seconds)."""
+    files = looks.code_files(one, code, looks.listing(src, one))
+    stamps = '|'.join(f'{p}:{src.files.stamp(p)}' for p in files)
+
+    def draw():
+        try:
+            return images.png(looks.thumbnail(src, one, code, files))
+        except Exception:  # noqa: BLE001 - a file it cannot draw: the screen shows its placeholder
+            log.warning('cannot draw %s %s', one, code, exc_info=True)
+            return None
+    return _drawn_on_disk(f'{one}|{code}|{stamps}', draw)
 
 
 EQUIPMENT_DRAWING = 1  # raise when the drawing changes: the pictures saved on disk are drawn again

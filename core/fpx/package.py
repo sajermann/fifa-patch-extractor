@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from urllib.parse import urlsplit
 
-from . import chants, chunk, equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, rx3
+from . import chants, chunk, equipment as gear_files, fifa14, images, kitfonts, kitlook, kitprint, looks, rx3
 
 FORMAT = 'fifa-patch-package'
 FORMAT_VERSION = 1
@@ -38,6 +38,7 @@ class TeamPick:
     stadium: bool = True
     ball: bool = True
     adboards: bool = True
+    fonts: bool = True  # the files of its kits' number and name fonts (left out: the kits name the fonts only)
     chants: list[str] = field(default_factory=list)  # recording ids picked for this team
 
 
@@ -54,8 +55,15 @@ class Selection:
     boots: list[int] = field(default_factory=list)
     gloves: list[int] = field(default_factory=list)
     balls: list[int] = field(default_factory=list)
+    # generic eyes, hair and beards and kit fonts picked on their own (codes; looks.KINDS, LOOK_LISTS)
+    eyes: list[int] = field(default_factory=list)
+    hair: list[int] = field(default_factory=list)
+    beards: list[int] = field(default_factory=list)
+    number_fonts: list[int] = field(default_factory=list)
+    name_fonts: list[int] = field(default_factory=list)
     league_no_adboards: list[int] = field(default_factory=list)  # leagues that go without their board files
-    no_gear: dict[int, list[str]] = field(default_factory=dict)  # player id -> kinds left out ('boot', 'glove')
+    # player id -> parts left out ('boot', 'glove', and his generic 'eyes', 'hair', 'beard')
+    no_gear: dict[int, list[str]] = field(default_factory=dict)
 
     def player_ids(self) -> list[int]:
         out = dict.fromkeys(self.players)
@@ -80,7 +88,7 @@ class Options:
 
 # the steps an export goes through, in order (progress: see build() and write())
 EXPORT_STEPS = ('prepare', 'leagues', 'teams', 'players', 'stadiums', 'nations', 'adboards', 'formations', 'equipment',
-                'write')
+                'looks', 'write')
 COMPRESS_LEVEL = 6  # zip deflate level (zipfile's default)
 
 
@@ -248,6 +256,8 @@ def _id(value):
 STADIUM_RAW_SKIP = ('fixtures', 'career_managerpref', 'teamstadiumlinkscache')
 
 EQUIPMENT_LISTS = {'boot': 'boots', 'glove': 'gloves', 'ball': 'balls'}
+# the manifest's (and the selection's) list of each kind of looks.KINDS picked on its own
+LOOK_LISTS = {'eyes': 'eyes', 'hair': 'hair', 'beard': 'beards', 'numberfont': 'number_fonts', 'namefont': 'name_fonts'}
 # a player's own eyes and hair (a real face), and the generic ones the game shows when a real face lacks them
 GENERIC_FACE_OWN = {'eyes': 'data/sceneassets/heads/eyes_{}_0_textures.rx3',
                     'hair': 'data/sceneassets/hair/hair_{}_0_0.rx3',
@@ -415,6 +425,42 @@ class _Builder:
             out[kind] = [x for x in found if x]
         return out
 
+    def look(self, kind: str, code: int, found: list[str]) -> dict | None:
+        """A generic eyes, hair or beard or a kit font picked on its own: {source_id, name, files} (files: {game path:
+        file in the package}, every file the source game has of the code)."""
+        files = {}
+        for path in looks.code_files(kind, code, found):
+            data = self._read(path, f'{kind} {code}')
+            if data is not None:
+                files[path] = self._original(path, data)
+        if not files:
+            self.warnings.append(f'{kind} {code}: no files in the game')
+            return None
+        out = {'source_id': code, 'name': None, 'files': files, 'raw': {}}
+        if kind == 'namefont' and (name := kitfonts.family_name(self.files[next(iter(files.values()))])):
+            out['name'] = name
+        return out
+
+    def all_looks(self, prog: '_Progress', pool=None) -> dict[str, list[dict]]:
+        picked = {kind: sorted({c for c in getattr(self.sel, LOOK_LISTS[kind])
+                                if isinstance(c, int) and not isinstance(c, bool) and c >= looks.lowest(kind)})
+                  for kind in looks.KINDS}
+        prog.step('looks', sum(len(c) for c in picked.values()))
+        out = {}
+        for kind in looks.KINDS:
+            found = looks.listing(self.src, kind) if picked[kind] else []
+
+            def one(code, kind=kind, found=found):
+                prog.check()
+                prog.started(kind, code, None)
+                try:
+                    return self.look(kind, code, found)
+                finally:
+                    prog.finished()
+            items = pool.map(one, picked[kind]) if pool else map(one, picked[kind])
+            out[LOOK_LISTS[kind]] = [x for x in items if x]
+        return out
+
     # ---- items ----------------------------------------------------------------------------------------------
 
     def league(self, lid: int) -> dict | None:
@@ -464,7 +510,8 @@ class _Builder:
                 out['family_name'] = name
         return out
 
-    def kit(self, tid: int, kit_type: int, path: str, row: dict | None) -> dict | None:
+    def kit(self, tid: int, kit_type: int, path: str, row: dict | None, fonts: bool = True) -> dict | None:
+        """fonts: also the files of its number and name fonts (else the kit names the fonts only)."""
         what = f'team {tid} kit {kit_type}'
         data = self._read(path, what)
         if data is None:
@@ -499,7 +546,7 @@ class _Builder:
             look = kitlook.look(self.src, tid, kit_type, row)
 
             def numbers(key, what_font):
-                file = self._font(look[f'{key}_path'], f'{what} {what_font}')
+                file = self._font(look[f'{key}_path'], f'{what} {what_font}') if fonts else None
                 ink = kitfonts.ink_color(self.files[file['file']]) if file else None
                 return {'id': look.get(f'{key}_font'), 'color': look.get(f'{key}_color'), **(file or {}),
                         **({'ink_color': ink} if ink else {})}
@@ -511,7 +558,8 @@ class _Builder:
                 }.items() if v},
                 'name_color': look.get('name_color'),
                 'name_font': {'id': look.get('name_font'),
-                              **(self._font(look['name_path'], f'{what} name font', family=True) or {})},
+                              **((self._font(look['name_path'], f'{what} name font', family=True) if fonts
+                                  else None) or {})},
                 'name_layout': look.get('name_layout'),
                 'name_case': row.get('jerseybacknamefontcase'),
                 'back_name_placement': row.get('jerseybacknameplacementcode'),
@@ -597,7 +645,7 @@ class _Builder:
         kits_rows = self.src.current_kits(tid)
         kits = []
         for kit_type, path in self.src.kit_paths(tid).items():
-            k = self.kit(tid, kit_type, path, kits_rows.get(kit_type))
+            k = self.kit(tid, kit_type, path, kits_rows.get(kit_type), fonts=pick.fonts)
             if k:
                 kits.append(k)
         raw = self.src.related_rows('teamid', tid, skip=('teamplayerlinks',))
@@ -702,16 +750,17 @@ class _Builder:
         the package takes those generic files too (generic_parts; a patch of the source may have added codes the
         destination lacks). Hair code 0 is no hair (the game has no generic of it): nothing to take."""
         paths = {p.lower() for p in stored}
-        eyes = isinstance(row.get('eyecolorcode'), int) and row['eyecolorcode'] > 0
+        off = self.sel.no_gear.get(pid, ())  # parts the user left out of this player
+        eyes = 'eyes' not in off and isinstance(row.get('eyecolorcode'), int) and row['eyecolorcode'] > 0
         if eyes and GENERIC_FACE_OWN['eyes'].format(pid) not in paths:
             self.generic_needed['eyes'].add(row['eyecolorcode'])
-        hair = isinstance(row.get('hairtypecode'), int) and row['hairtypecode'] > 0
+        hair = 'hair' not in off and isinstance(row.get('hairtypecode'), int) and row['hairtypecode'] > 0
         if hair and not all(GENERIC_FACE_OWN[k].format(pid) in paths for k in ('hair', 'hair_textures')):
             self.generic_needed['hair'].add(row['hairtypecode'])
         elif hair and GENERIC_FACE_OWN['hairlod'].format(pid) not in paths:
             self.generic_needed['hairlod'].add(row['hairtypecode'])
         beard = row.get('facialhairtypecode')
-        if not stored and isinstance(beard, int) and beard not in GAME_BEARDS:
+        if not stored and 'beard' not in off and isinstance(beard, int) and beard not in GAME_BEARDS:
             self.generic_needed['beard'].add(beard)  # a generic head: his skin is the generic face of his beard
 
     def generic_parts(self) -> dict:
@@ -881,7 +930,8 @@ class _Builder:
         formation_ids = list(dict.fromkeys(self.sel.formations))
         gear_codes = self.equipment_codes(list(self.sel.teams), player_ids)
         total = len(league_ids) + len(self.sel.teams) + len(player_ids) + stadium_count + len(board_names) + \
-            len(formation_ids) + sum(len(c) for c in gear_codes.values())
+            len(formation_ids) + sum(len(c) for c in gear_codes.values()) + \
+            sum(len(set(getattr(self.sel, lst))) for lst in LOOK_LISTS.values())
         prog.send(total=total)
         pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
         try:
@@ -898,6 +948,7 @@ class _Builder:
             boards = self._run(prog, pool, 'adboards', 'adboard', board_names, self.adboard)
             formations = self._run(prog, pool, 'formations', 'formation', formation_ids, self.formation)
             gear = self.all_equipment(gear_codes, prog, pool)
+            picked_looks = self.all_looks(prog, pool)
         finally:
             if pool:
                 pool.shutdown(wait=True, cancel_futures=True)
@@ -929,6 +980,7 @@ class _Builder:
             'formations': formations,
             'generic_parts': generic,
             **{EQUIPMENT_LISTS[k]: gear[k] for k in gear_files.KINDS},
+            **picked_looks,
         }
         return Package(manifest, self.files, self.warnings)
 

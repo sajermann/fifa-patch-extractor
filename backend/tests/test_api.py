@@ -6,16 +6,20 @@ import fakegame
 from conftest import wait
 
 
-NO_GEAR = {'formations': 0, 'boots': 0, 'gloves': 0, 'balls': 0}  # no formation, boot, glove or ball on its own
+LOOKS = {'eyes': 0, 'hair': 0, 'beards': 0, 'number_fonts': 0, 'name_fonts': 0}
+# no formation, boot, glove, ball, generic eyes, hair, beard or kit font on its own
+NO_GEAR = {'formations': 0, 'boots': 0, 'gloves': 0, 'balls': 0, **LOOKS}
 # what a full league of the fake game takes with it: the team's stadium, 3 board files (2 of the team, 1 of the
 # league), the star's boot, the keepers' glove and the team's ball
-WITH_LEAGUE = {'stadiums': 1, 'adboards': 3, 'formations': 0, 'boots': 1, 'gloves': 1, 'balls': 1}
+WITH_LEAGUE = {'stadiums': 1, 'adboards': 3, 'formations': 0, 'boots': 1, 'gloves': 1, 'balls': 1, **LOOKS,
+               'number_fonts': 1, 'name_fonts': 1}  # and the fonts of the team's kits
 
 def test_status(client):
     s = client.get('/api/status').json()
     assert s['source']['state'] == 'ready'
     assert s['source']['counts'] == {'leagues': 2, 'teams': 2, 'players': 21, 'nations': 2, 'stadiums': 1, 'adboards': 4,
-                                         'formations': 3, 'boots': 2, 'gloves': 1, 'balls': 1}
+                                         'formations': 3, 'boots': 2, 'gloves': 1, 'balls': 1, **LOOKS,
+                                         'number_fonts': 1, 'name_fonts': 1}
     assert s['source']['suspect_birthdates']
 
 
@@ -63,7 +67,7 @@ def test_details(client):
     assert p['traits'] == ['leadership', 'finesse_shot', 'one_club_player'] and len(p['all_traits']) == 41
     # the Accessories tab: his boot (and no glove), not in the empty basket
     assert p['boot'] == {'code': fakegame.GAME_BOOT, 'name': 'B01', 'found': True} and p['glove'] is None
-    assert p['basket_parts'] == {'boot': 'none', 'glove': None}
+    assert p['basket_parts'] == {'boot': 'none', 'glove': None, 'eyes': None, 'hair': None, 'beard': None}
     keeper = client.get(f'/api/players/{fakegame.KEEPER}').json()
     assert keeper['glove'] == {'code': fakegame.GAME_GLOVE, 'name': 'G01', 'found': True} and keeper['boot'] is None
     lg = client.get(f'/api/leagues/{fakegame.LEAGUE}').json()
@@ -453,8 +457,8 @@ def test_selection_tree(client):
     op('tree', key=f'league:{fakegame.LEAGUE}', mode='all')
     assert node('nation:54')['node']['state'] == 'full'
     t = node(f'team:{fakegame.TEAM}')
-    assert [c['kind'] for c in t['children'][:4]] == ['stadium', 'ball', 'adboards', 'teamformation'] \
-        and len(t['children']) == 20 and t['children'][3]['state'] == 'full' and t['node']['count']['total'] == 19
+    assert [c['kind'] for c in t['children'][:5]] == ['stadium', 'ball', 'adboards', 'fonts', 'teamformation'] \
+        and len(t['children']) == 21 and t['children'][4]['state'] == 'full' and t['node']['count']['total'] == 20
     star = f'player:{fakegame.TEAM}:{fakegame.STAR}'
     assert [c['key'] for c in node(star)['children']] == [f'boot:{fakegame.TEAM}:{fakegame.STAR}']
     op('tree', key=f'boot:{fakegame.TEAM}:{fakegame.STAR}', mode='none')
@@ -501,12 +505,12 @@ def test_old_basket_switches(tmp_path):
 
 def test_team_and_league_parts(client):
     t = client.get(f'/api/teams/{fakegame.TEAM}').json()
-    assert t['basket_parts'] == {'stadium': 'none', 'ball': 'none', 'adboards': 'none'}  # not in the basket yet
+    assert t['basket_parts'] == {'stadium': 'none', 'ball': 'none', 'adboards': 'none', 'fonts': 'none'}  # not in the basket yet
     assert len(t['adboards']) == 2 and t['ball']['code'] > 0
     client.post('/api/basket', json={'op': 'tree', 'args': {'key': f'team:{fakegame.TEAM}', 'mode': 'all'}})
     client.post('/api/basket', json={'op': 'tree', 'args': {'key': f'stadium:{fakegame.TEAM}', 'mode': 'none'}})
     t = client.get(f'/api/teams/{fakegame.TEAM}').json()
-    assert t['basket_parts'] == {'stadium': 'none', 'ball': 'full', 'adboards': 'full'}
+    assert t['basket_parts'] == {'stadium': 'none', 'ball': 'full', 'adboards': 'full', 'fonts': 'full'}
     assert client.get(f'/api/teams/{fakegame.SMALL_TEAM}').json()['basket_parts']['stadium'] is None  # has none
     lg = client.get(f'/api/leagues/{fakegame.LEAGUE}').json()
     assert [b['name'] for b in lg['adboards']] == [f'specificadboard_0_{fakegame.LEAGUE}_0_0'] and lg['basket_boards'] == 'none'
@@ -558,3 +562,29 @@ def test_formations(client):
     assert op('remove_formation', id=60)['formations'] == 1
     client.post('/api/basket', json={'op': 'tree', 'args': {'key': 'group:formations', 'mode': 'none'}})
     assert client.get('/api/basket').json()['counts']['formations'] == 0
+
+
+def test_kit_fonts_list_detail_picture_and_basket(client):
+    fonts = client.get('/api/equipment/number_fonts').json()
+    row = fonts['items'][0]
+    assert (row['id'], row['name'], row['files'], row['in_basket']) == (1, None, 2, False)
+    assert row['wearers'] > 0  # the kits of the fake game use number font 1
+    detail = client.get('/api/equipment/number_fonts/1').json()
+    assert detail['file_names'] == ['kitnumbers_1_1.rx3', 'kitnumbers_1_2.rx3'] and detail['colors'] == [1, 2]
+    assert fakegame.TEAM in {t['id'] for t in detail['teams']}
+    assert client.get('/api/equipment/name_fonts/2').json()['file_names'] == ['font_2.ttf']
+    picture = client.get('/api/image/equipment/number_fonts/1')
+    assert picture.status_code == 200 and picture.content[:4] == b'\x89PNG'
+    assert client.get('/api/equipment/eyes/1').status_code == 404  # the fake game has no generic eyes
+    # picked on its own: in the basket's counts and in the tree's group
+    counts = client.post('/api/basket', json={'op': 'add_equipment', 'args': {'kind': 'name_fonts', 'id': 2}}).json()
+    assert counts['name_fonts'] == 1
+    group = client.get('/api/tree', params={'key': 'group:name_fonts'}).json()
+    assert [c['key'] for c in group['children']] == ['gear:name_fonts:2']
+    client.post('/api/basket', json={'op': 'remove_equipment', 'args': {'kind': 'name_fonts', 'id': 2}})
+    # a team's fonts go with it, unless left out
+    client.post('/api/basket', json={'op': 'tree', 'args': {'key': f'team:{fakegame.TEAM}', 'mode': 'all'}})
+    assert client.get('/api/basket').json()['counts']['number_fonts'] == 1
+    client.post('/api/basket', json={'op': 'tree', 'args': {'key': f'fonts:{fakegame.TEAM}', 'mode': 'none'}})
+    assert client.get('/api/basket').json()['counts']['number_fonts'] == 0
+    client.post('/api/basket', json={'op': 'clear', 'args': {}})

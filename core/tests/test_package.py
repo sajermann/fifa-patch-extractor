@@ -567,3 +567,60 @@ def test_formations_on_their_own(src):
     assert 'teamid' not in shared['row'] and 'formationid' not in shared['row']
     assert 'formation 999: not in the game' in pkg.warnings
     assert package.build(src, Selection(), Options()).manifest['formations'] == []  # nothing picked: none
+
+
+def _write_assets(root, files: dict[str, bytes]) -> None:
+    assets = os.path.join(root, 'Game', 'data', 'sceneassets')
+    for name, data in files.items():
+        os.makedirs(os.path.dirname(os.path.join(assets, name)), exist_ok=True)
+        with open(os.path.join(assets, name), 'wb') as f:
+            f.write(data)
+
+
+def test_eyes_hair_beards_and_fonts_picked_on_their_own(tmp_path):
+    root = fakegame.build(str(tmp_path / 'game'))
+    _write_assets(root, {'heads/eyes_8_1_textures.rx3': b'eyes 8', 'hair/hair_123_1_0.rx3': b'hair 123',
+                         'hair/hair_123_1_textures.rx3': b'hair 123 textures',
+                         'hairlod/hairlod_123_1_0.rx3': b'hairlod 123',
+                         'faces/face_0_1_0_0_0_0_9_0_4_textures.rx3': b'beard 9 a',
+                         'faces/face_0_1_0_2_0_3_9_1_8_textures.rx3': b'beard 9 b'})
+    src = Fifa14Source(root)
+    from fpx import looks
+    assert looks.game_codes(src, 'eyes') == {8} and looks.game_codes(src, 'hair') == {123}
+    assert looks.game_codes(src, 'beard') == {9} and looks.game_codes(src, 'numberfont') == {1}
+    assert looks.game_codes(src, 'namefont') == {2}
+    pkg = package.build(src, Selection(eyes=[8], hair=[123, 5], beards=[9], number_fonts=[1], name_fonts=[2]))
+    m = pkg.manifest
+
+    def files(item):
+        return {path.rsplit('/', 1)[-1]: pkg.files[name] for path, name in item['files'].items()}
+    assert [(i['source_id'], files(i)) for i in m['eyes']] == [(8, {'eyes_8_1_textures.rx3': b'eyes 8'})]
+    assert [(i['source_id'], files(i)) for i in m['hair']] == [(123, {
+        'hair_123_1_0.rx3': b'hair 123', 'hair_123_1_textures.rx3': b'hair 123 textures',
+        'hairlod_123_1_0.rx3': b'hairlod 123'})]  # hair 5: the game has no files of it
+    assert 'hair 5: no files in the game' in pkg.warnings
+    assert sorted(files(m['beards'][0])) == ['face_0_1_0_0_0_0_9_0_4_textures.rx3', 'face_0_1_0_2_0_3_9_1_8_textures.rx3']
+    assert sorted(files(m['number_fonts'][0])) == ['kitnumbers_1_1.rx3', 'kitnumbers_1_2.rx3']
+    assert m['name_fonts'][0]['source_id'] == 2 and list(files(m['name_fonts'][0])) == ['font_2.ttf']
+    assert m['generic_parts'] == {'eyes': {}, 'hair': {}, 'hairlod': {}, 'beard': {}}  # no player asked for them
+
+
+def test_a_player_s_generic_parts_and_a_team_s_fonts_can_stay_out(tmp_path):
+    root = fakegame.build(str(tmp_path / 'game'))
+    _write_assets(root, {'heads/eyes_8_1_textures.rx3': b'eyes 8', 'hair/hair_123_1_0.rx3': b'hair 123',
+                         'hair/hair_123_1_textures.rx3': b'hair 123 textures'})
+    src = Fifa14Source(root)
+    src.players[fakegame.KEEPER].update(eyecolorcode=8, hairtypecode=123)  # the keeper has no real face
+    from fpx import looks
+    assert looks.player_parts(src, fakegame.KEEPER) == {'eyes': 8, 'hair': 123}
+    assert looks.player_parts(src, fakegame.STAR) == {}  # his face has its own eyes and hair
+    parts = package.build(src, Selection(players=[fakegame.KEEPER], no_gear={fakegame.KEEPER: ['hair']})).manifest
+    assert set(parts['generic_parts']['eyes']) == {'8'} and parts['generic_parts']['hair'] == {}
+    # a team without its fonts: its kits name them, without their files
+    roster = _roster(src, fakegame.TEAM)
+    kits = package.build(src, Selection(teams={fakegame.TEAM: TeamPick(roster, fonts=False)})).manifest['teams'][0]['kits']
+    fonted = [k for k in kits if 'number_font' in k]
+    assert fonted and all('file' not in k['number_font'] and 'file' not in k['name_font'] for k in fonted)
+    assert all(k['number_font']['id'] == 1 for k in fonted)
+    kits = package.build(src, Selection(teams={fakegame.TEAM: TeamPick(roster)})).manifest['teams'][0]['kits']
+    assert all('file' in k['number_font'] for k in kits if 'number_font' in k)

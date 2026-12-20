@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ListParams } from '@/api/client'
-import type { BasketCounts, NotificationQuery } from '@/api/types'
+import type { BasketCounts, EquipmentKind, NotificationQuery } from '@/api/types'
 import { toast } from '@/lib/notify'
 
 /** The backend status; polled while a game loads. */
@@ -22,7 +22,7 @@ export function useSourceReady() {
   return s?.state === 'ready'
 }
 
-export function useList<T>(kind: 'boots' | 'gloves' | 'balls' | 'adboards' | 'formations' | 'stadiums' | 'nations' | 'leagues' | 'teams' | 'players', params: ListParams, fetcher: (p: ListParams) => Promise<T>) {
+export function useList<T>(kind: EquipmentKind | 'adboards' | 'formations' | 'stadiums' | 'nations' | 'leagues' | 'teams' | 'players', params: ListParams, fetcher: (p: ListParams) => Promise<T>) {
   const token = useToken()
   return useQuery({ queryKey: [kind, token, params], queryFn: () => fetcher(params), placeholderData: keepPreviousData, enabled: !!token })
 }
@@ -44,7 +44,7 @@ export function useBasketOp() {
     mutationFn: ({ op, args }: { op: string; args?: Record<string, unknown> }) => api.basketOp(op, args),
     onSuccess: (counts: BasketCounts) => {
       qc.setQueryData(['status'], (s: unknown) => (s && typeof s === 'object' ? { ...s, basket: counts } : s))
-      for (const key of ['boots', 'gloves', 'balls', 'adboards', 'formations', 'formation', 'stadiums', 'nations', 'leagues', 'teams', 'players', 'stadium', 'nation', 'league', 'team', 'player', 'basket', 'tree']) void qc.invalidateQueries({ queryKey: [key] })
+      for (const key of ['boots', 'gloves', 'balls', 'eyes', 'hair', 'beards', 'number_fonts', 'name_fonts', 'adboards', 'formations', 'formation', 'stadiums', 'nations', 'leagues', 'teams', 'players', 'stadium', 'nation', 'league', 'team', 'player', 'basket', 'tree']) void qc.invalidateQueries({ queryKey: [key] })
     },
     onError: (e: Error) => toast.error(e.message),
   })

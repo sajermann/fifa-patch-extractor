@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AudioLines, Building2, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
+import { AudioLines, Building2, CaseSensitive, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, Loader2, Minus, RectangleHorizontal } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from '@/lib/notify'
 import {
@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/api/client'
-import type { BasketNode, TreeNode, TreeState } from '@/api/types'
+import { isLook, type BasketNode, type TreeNode, type TreeState } from '@/api/types'
 import { Badge, BasketButton } from '@/components/common/detail'
 import { Crest, EquipmentImage, Flag, LeagueImage, Photo } from '@/components/common/pictures'
 import { translate, useI18n, type MessageKey } from '@/i18n'
@@ -85,6 +85,13 @@ function nodeName(n: TreeNode, t: T): string {
       return named('tree.boot', n.name, n.code)
     case 'glove':
       return named('tree.glove', n.name, n.code)
+    case 'eyes':
+    case 'hair':
+    case 'beard':
+      // the game names none of them: their code
+      return `${t(`tree.${n.kind}`)}: ${n.name ?? t(`${GEAR_LIST[n.kind]}.itemName` as MessageKey, { code: n.code ?? 0 })}`
+    case 'fonts':
+      return t('tree.fonts')
     case 'adboards':
     case 'leagueboards':
       return t('tree.adboards')
@@ -94,14 +101,18 @@ function nodeName(n: TreeNode, t: T): string {
       return n.name ?? t('chants.unnamed', { code: n.code ?? String(n.id) })
     case 'group':
       return t(`tree.group.${n.id}` as MessageKey)
-    case 'gear':
-      return n.name ?? `#${n.code}`
+    case 'gear': {
+      const list = String(n.key.split(':')[1])
+      return n.name ?? (isLook(list) ? t(`${list}.itemName` as MessageKey, { code: n.code ?? 0 }) : `#${n.code}`)
+    }
     default:
       return n.name ?? `#${n.id}`
   }
 }
 
-const GEAR_LIST: Record<string, string> = { boot: 'boots', glove: 'gloves', ball: 'balls' }
+const GEAR_LIST: Record<string, string> = { boot: 'boots', glove: 'gloves', ball: 'balls', eyes: 'eyes', hair: 'hair', beard: 'beards' }
+// the badge of an item picked on its own, by its list
+const LIST_BADGE: Record<string, string> = { boots: 'boot', gloves: 'glove', balls: 'ball', eyes: 'eyes', hair: 'hair', beards: 'beard', number_fonts: 'fonts', name_fonts: 'fonts' }
 
 function NodePicture({ n }: { n: TreeNode }) {
   const box = 'size-6 shrink-0 object-contain'
@@ -111,10 +122,11 @@ function NodePicture({ n }: { n: TreeNode }) {
   if (n.kind === 'team') return <Crest id={id} size={32} className={box} />
   if (n.kind === 'player') return <Photo id={id} size={32} className={cn(box, 'rounded-full')} />
   if (n.kind === 'chant' || n.kind === 'chants') return <AudioLines className="size-4 shrink-0 text-muted-foreground" />
-  if (n.code && (GEAR_LIST[n.kind] || n.kind === 'gear')) {
+  if (n.code !== null && n.code !== undefined && (GEAR_LIST[n.kind] || n.kind === 'gear')) {
     const list = n.kind === 'gear' ? String(n.key.split(':')[1]) : GEAR_LIST[n.kind]
     return <EquipmentImage kind={list} code={n.code} size={64} className={box} />
   }
+  if (n.kind === 'fonts') return <CaseSensitive className="size-4 shrink-0 text-muted-foreground" />
   const Icon = n.kind === 'stadium' || n.kind === 'onestadium' ? Building2 : n.kind.includes('boards') || n.kind === 'adboard' ? RectangleHorizontal : n.kind === 'oneformation' || n.kind === 'teamformation' ? LayoutGrid : Folder
   return <Icon className="size-4 shrink-0 text-muted-foreground" />
 }
@@ -132,13 +144,17 @@ const KIND_BADGE: Record<string, [MessageKey, string]> = {
   chant: ['tree.kind.chant', 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'],
   boot: ['tree.kind.boot', 'bg-lime-500/15 text-lime-700 dark:text-lime-300'],
   glove: ['tree.kind.glove', 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300'],
+  eyes: ['tree.kind.eyes', 'bg-blue-500/15 text-blue-700 dark:text-blue-300'],
+  hair: ['tree.kind.hair', 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-300'],
+  beard: ['tree.kind.beard', 'bg-stone-500/15 text-stone-700 dark:text-stone-300'],
+  fonts: ['tree.kind.fonts', 'bg-pink-500/15 text-pink-700 dark:text-pink-300'],
   group: ['tree.kind.group', 'bg-muted text-muted-foreground'],
 }
 const BADGE_OF: Record<string, string> = { onestadium: 'stadium', oneformation: 'formation', teamformation: 'formation', leagueboards: 'adboards', adboard: 'adboards', chants: 'chant' }
 
 function KindBadge({ n }: { n: TreeNode }) {
   const { t } = useI18n()
-  const kind = n.kind === 'gear' ? { boots: 'boot', gloves: 'glove', balls: 'ball' }[String(n.key.split(':')[1])] ?? 'group' : (BADGE_OF[n.kind] ?? n.kind)
+  const kind = n.kind === 'gear' ? LIST_BADGE[String(n.key.split(':')[1])] ?? 'group' : (BADGE_OF[n.kind] ?? n.kind)
   const [label, color] = KIND_BADGE[kind] ?? KIND_BADGE.group
   return <span className={cn('inline-flex w-16 shrink-0 justify-center rounded px-1.5 py-0.5 text-[11px] font-medium', color)}>{t(label)}</span>
 }

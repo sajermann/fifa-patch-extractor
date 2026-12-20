@@ -22,6 +22,7 @@ import { AdboardPage } from '@/pages/AdboardPage'
 import { AdboardsPage } from '@/pages/AdboardsPage'
 import { EquipmentDetailPage } from '@/pages/EquipmentDetailPage'
 import { EquipmentPage } from '@/pages/EquipmentPage'
+import { FontsPage } from '@/pages/FontsPage'
 import { FormationPage } from '@/pages/FormationPage'
 import { FormationsPage } from '@/pages/FormationsPage'
 import { StadiumsPage } from '@/pages/StadiumsPage'
@@ -98,6 +99,15 @@ export default function App() {
                     <Route path="gloves/:id" element={<EquipmentDetailPage kind="gloves" />} />
                     <Route path="balls" element={<EquipmentPage key="balls" kind="balls" />} />
                     <Route path="balls/:id" element={<EquipmentDetailPage kind="balls" />} />
+                    <Route path="eyes" element={<EquipmentPage key="eyes" kind="eyes" />} />
+                    <Route path="eyes/:id" element={<EquipmentDetailPage kind="eyes" />} />
+                    <Route path="hair" element={<EquipmentPage key="hair" kind="hair" />} />
+                    <Route path="hair/:id" element={<EquipmentDetailPage kind="hair" />} />
+                    <Route path="beards" element={<EquipmentPage key="beards" kind="beards" />} />
+                    <Route path="beards/:id" element={<EquipmentDetailPage kind="beards" />} />
+                    <Route path="fonts" element={<FontsPage />} />
+                    <Route path="fonts/number/:id" element={<EquipmentDetailPage key="number_fonts" kind="number_fonts" />} />
+                    <Route path="fonts/name/:id" element={<EquipmentDetailPage key="name_fonts" kind="name_fonts" />} />
                     <Route path="stadiums/:id" element={<StadiumPage />} />
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />

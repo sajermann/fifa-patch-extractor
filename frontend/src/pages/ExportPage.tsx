@@ -26,7 +26,7 @@ export function ExportPage() {
   const basket = useBasketView().data
   const op = useBasketOp()
   const ready = useStatus().data?.source.state === 'ready'
-  const empty = !basket || basket.counts.nations + basket.counts.leagues + basket.counts.teams + basket.counts.players + basket.counts.stadiums + basket.counts.adboards + (basket.counts.formations ?? 0) + (basket.counts.boots ?? 0) + (basket.counts.gloves ?? 0) + (basket.counts.balls ?? 0) === 0
+  const empty = !basket || basket.counts.nations + basket.counts.leagues + basket.counts.teams + basket.counts.players + basket.counts.stadiums + basket.counts.adboards + (basket.counts.formations ?? 0) + (basket.counts.boots ?? 0) + (basket.counts.gloves ?? 0) + (basket.counts.balls ?? 0) + (basket.counts.eyes ?? 0) + (basket.counts.hair ?? 0) + (basket.counts.beards ?? 0) + (basket.counts.number_fonts ?? 0) + (basket.counts.name_fonts ?? 0) === 0
   return (
     <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -198,7 +198,7 @@ function SavedSelections() {
   const { data } = useQuery({ queryKey: ['selections'], queryFn: api.selections, enabled: open })
   const refresh = () => {
     // same keys as useBasketOp, so the "What goes in the package" tree and every list follow the loaded basket
-    for (const k of ['selections', 'status', 'boots', 'gloves', 'balls', 'adboards', 'formations', 'formation', 'stadiums', 'nations', 'leagues', 'teams', 'players', 'stadium', 'nation', 'league', 'team', 'player', 'basket', 'tree']) void qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['selections', 'status', 'boots', 'gloves', 'balls', 'eyes', 'hair', 'beards', 'number_fonts', 'name_fonts', 'adboards', 'formations', 'formation', 'stadiums', 'nations', 'leagues', 'teams', 'players', 'stadium', 'nation', 'league', 'team', 'player', 'basket', 'tree']) void qc.invalidateQueries({ queryKey: [k] })
   }
   const save = useMutation({ mutationFn: () => api.saveSelection(name), onSuccess: () => { toast.success(t('selections.saved')); setName(''); refresh() }, onError: (e: Error) => toast.error(e.message) })
   const load = useMutation({ mutationFn: api.loadSelection, onSuccess: () => { toast.success(t('selections.loaded')); setOpen(false); refresh() }, onError: (e: Error) => toast.error(e.message) })
@@ -227,7 +227,7 @@ function SavedSelections() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{s.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t('selections.counts', { boots: s.boots ?? 0, gloves: s.gloves ?? 0, balls: s.balls ?? 0, adboards: s.adboards ?? 0, formations: s.formations ?? 0, stadiums: s.stadiums ?? 0, nations: s.nations ?? 0, leagues: s.leagues, teams: s.teams, players: s.players })} · {fmtDate(s.updated_at)}
+                  {t('selections.counts', { looks: (s.eyes ?? 0) + (s.hair ?? 0) + (s.beards ?? 0) + (s.number_fonts ?? 0) + (s.name_fonts ?? 0), boots: s.boots ?? 0, gloves: s.gloves ?? 0, balls: s.balls ?? 0, adboards: s.adboards ?? 0, formations: s.formations ?? 0, stadiums: s.stadiums ?? 0, nations: s.nations ?? 0, leagues: s.leagues, teams: s.teams, players: s.players })} · {fmtDate(s.updated_at)}
                 </p>
               </div>
               <Button size="sm" variant="outline" onClick={() => load.mutate(s.id)}>

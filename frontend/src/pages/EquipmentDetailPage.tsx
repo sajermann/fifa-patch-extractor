@@ -3,17 +3,19 @@ import { Info } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '@/api/client'
-import type { EquipmentKind } from '@/api/types'
+import { isLook, type EquipmentKind, type GearKind } from '@/api/types'
 import { BasketButton, Facts, Section } from '@/components/common/detail'
 import { EquipmentImage } from '@/components/common/pictures'
 import { LoadingBlock } from '@/components/layout/LoadingBlock'
-import { useI18n } from '@/i18n'
+import { useI18n, type MessageKey } from '@/i18n'
 import { BackButton, usePageLabel } from '@/lib/back'
+import { equipmentNav, equipmentPath } from '@/lib/equipment'
 import { useBasketOp, useToken } from '@/state/queries'
 
 const EquipmentPreview = lazy(() => import('@/components/common/EquipmentPreview'))
 
-/** A game boot, glove or ball, laid out like the Studios' editor with the source data and files. */
+/** A game boot, glove, ball, generic eyes, hair or beard or kit font, laid out like the Studios' editor with the source
+ * data and files (the looks have no 3D preview: their picture only, as the FIFA 14 Studio's). */
 export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
   const { t } = useI18n()
   const id = Number(useParams().id)
@@ -24,9 +26,10 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
     enabled: !!token,
   })
   const op = useBasketOp()
-  const name = data?.name ?? t('equipment.unnamed', { code: id })
+  const look = isLook(kind)
+  const name = data?.name ?? t(`${kind}.itemName` as MessageKey, { code: id })
   usePageLabel(data ? name : undefined)
-  const back = <BackButton fallback={{ to: `/${kind}`, label: t(`nav.${kind}`) }} />
+  const back = <BackButton fallback={{ to: equipmentPath(kind), label: t(`nav.${equipmentNav(kind)}` as MessageKey) }} />
 
   if (!data) {
     return (
@@ -42,7 +45,17 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
   const users = teams ? data.teams : data.players
   const note = kind === 'gloves'
     ? t('gloves.onlyGoalkeepersRule')
-    : kind === 'boots' && data.listed ? t('boots.listedNote') : null
+    : kind === 'boots' && data.listed ? t('boots.listedNote')
+      : kind === 'eyes' || kind === 'hair' || kind === 'beards' ? t(`${kind}.genericRule`) : null
+  const fileFacts: [string, React.ReactNode][] = 'file_names' in data
+    ? [
+        [t('equipment.fileList'), <ul key="f" className="font-mono text-xs">{data.file_names.map((file) => <li key={file} className="break-all">{file}</li>)}</ul>],
+        ...(data.colors ? [[t('number_fonts.colors'), data.colors.join(', ')] as [string, React.ReactNode]] : []),
+      ]
+    : [
+        [t('equipment.mesh'), data.mesh],
+        [t('equipment.texture'), data.textures.length ? <ul>{data.textures.map((file) => <li key={file}>{file}</li>)}</ul> : null],
+      ]
   return (
     <div className="flex flex-col gap-4 xl:h-full">
       {back}
@@ -64,7 +77,7 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
       <div className="flex flex-col gap-4 xl:min-h-0 xl:flex-1 xl:flex-row">
         <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:flex-1">
           <Section className="shrink-0" title={t('equipment.data')}>
-            <Facts items={[[t('equipment.name'), data.name]]} />
+            <Facts items={[[t('equipment.name'), data.name], ...(look ? [[t('equipment.code'), id] as [string, number]] : [])]} />
             {note && (
               <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
                 <Info className="mt-0.5 size-3.5 shrink-0" />
@@ -74,12 +87,7 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
           </Section>
 
           <Section className="shrink-0" title={t('equipment.files')}>
-            <Facts items={[
-              [t('equipment.mesh'), data.mesh],
-              [t('equipment.texture'), data.textures.length ? (
-                <ul>{data.textures.map((file) => <li key={file}>{file}</li>)}</ul>
-              ) : null],
-            ]} />
+            <Facts items={fileFacts} />
           </Section>
 
           <Section scroll className="xl:min-h-48 xl:flex-1" title={t(`${kind}.wearers`)} description={t(`${kind}.wearersOriginal`, { count: data.wearers })}>
@@ -87,7 +95,7 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
               <ul className="grid gap-1 text-sm sm:grid-cols-2 xl:grid-cols-3">
                 {users.map((user) => (
                   <li key={user.id} className="truncate">
-                    <Link to={teams ? `/teams/${user.id}?tab=other` : `/players/${user.id}?tab=accessories`} className="underline-offset-4 hover:underline focus-visible:underline">
+                    <Link to={teams ? `/teams/${user.id}?tab=${look ? 'kits' : 'other'}` : `/players/${user.id}?tab=${look ? 'look' : 'accessories'}`} className="underline-offset-4 hover:underline focus-visible:underline">
                       {user.name}
                     </Link>
                   </li>
@@ -105,16 +113,16 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
               <EquipmentImage kind={kind} code={id} alt={name} zoomLabel={zoomLabel} className="h-40 max-w-full" />
             </div>
           </Section>
-          <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card xl:min-h-64 xl:flex-1">
+          {!look && <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card xl:min-h-64 xl:flex-1">
             <div className="aspect-[4/3] max-h-[50vh] w-full bg-gradient-to-b from-muted to-background xl:aspect-auto xl:max-h-none xl:min-h-0 xl:flex-1">
               <Suspense fallback={<LoadingBlock />}>
-                <EquipmentPreview key={`${kind}/${token}/${id}`} kind={kind} code={id} token={token} />
+                <EquipmentPreview key={`${kind}/${token}/${id}`} kind={kind as GearKind} code={id} token={token} />
               </Suspense>
             </div>
             <p className="px-4 py-2 text-center text-xs text-muted-foreground" title={t('equipment.previewControls')}>
               {t('equipment.previewLabel')}
             </p>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils'
 
 export const ALL = 'all'
 export const PAGE_SIZES = [25, 50, 100]
-const LIST_KEYS = ['page', 'size', 'sort', 'dir'] as const
 
 /** The state of a list lives in the URL (?q=…&league=…&sort=…&page=…): reload, back/forward and a copied link
  * open the same page. Every filter, the sort and the page go to the backend as they are. */
@@ -40,8 +39,9 @@ export function useListState<K extends string>(filters: readonly K[]) {
   const clear = () =>
     setParams(
       (p) => {
+        // keeps the sorting and the page's own parameters (the fonts' type), not the filters
         const next = new URLSearchParams()
-        for (const k of LIST_KEYS) if (k !== 'page' && p.get(k)) next.set(k, p.get(k)!)
+        for (const [k, v] of p) if (k !== 'page' && !(filters as readonly string[]).includes(k) && v) next.set(k, v)
         return next
       },
       { replace: true },

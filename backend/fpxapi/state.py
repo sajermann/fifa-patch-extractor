@@ -115,10 +115,11 @@ class SourceHolder:
 def empty_basket() -> dict:
     """nations: [ids]; leagues: [ids]; teams: {"<id>": {"players": [ids], "crest_no_background": bool, "chants": [ids]}}; players:
     [ids] that go without a team; stadiums: [ids] picked on their own; adboards: [board file names] picked on their
-    own; formations: [ids of formations rows] picked on their own; boots, gloves, balls: [codes] picked on their own; off: the parts left out of a team, league or player
+    own; formations: [ids of formations rows] picked on their own; boots, gloves, balls, eyes, hair, beards,
+    number_fonts, name_fonts: [codes] picked on their own; off: the parts left out of a team, league or player
     (see tree.py); form: the export screen's fields."""
     return {'nations': [], 'leagues': [], 'teams': {}, 'players': [], 'stadiums': [], 'adboards': [],
-            'formations': [], 'boots': [], 'gloves': [], 'balls': [], 'off': {},
+            'formations': [], **{lst: [] for lst in EQUIPMENT_LISTS}, 'off': {},
             'form': {'patch_name': '', 'credits': '', 'credits_url': '', 'include_originals': True,
                      'include_stadiums': True, 'include_adboards': True, 'include_equipment': True}}
 
@@ -224,8 +225,10 @@ class Basket:
         self.data['formations'] = [i for i in self.data['formations'] if i != id]
 
     def _op_add_equipment(self, src, kind: str, id: int):
-        """A boot, glove or ball on its own (kind: boots | gloves | balls; id: its code)."""
-        if kind not in EQUIPMENT_LISTS or not isinstance(id, int) or isinstance(id, bool) or id <= 0:
+        """A boot, glove, ball, generic eyes, hair or beard or kit font on its own (kind: views.EQUIPMENT_KIND; id: its
+        code, 0 only for a font)."""
+        if kind not in EQUIPMENT_LISTS or not isinstance(id, int) or isinstance(id, bool) \
+                or id < (0 if kind in tree.FONT_LIST.values() else 1):
             raise ValueError('kind or id')
         if id not in self.data[kind]:
             self.data[kind].append(id)
@@ -350,7 +353,7 @@ def _absorb_include_flags(basket: dict) -> None:
         'include_adboards': [(f'team:{t}', 'adboards') for t in basket['teams']]
         + [(f'league:{lid}', 'adboards') for lid in basket['leagues']],
         'include_equipment': [(f'team:{t}', 'ball') for t in basket['teams']]
-        + [(f'player:{p}', k) for p in sorted(players) for k in tree.PLAYER_PARTS],
+        + [(f'player:{p}', k) for p in sorted(players) for k in tree.GEAR_PARTS],
     }
     for flag, parts in turned_off.items():
         if form.get(flag) is False:
@@ -487,7 +490,8 @@ class Exports:
             m = pkg.manifest
             job.result = {'name': file_name, 'path': path, 'size': os.path.getsize(path), 'warnings': pkg.warnings,
                           'counts': {k: len(m[k]) for k in ('nations', 'leagues', 'teams', 'players', 'stadiums', 'adboards',
-                                                                   'formations', 'boots', 'gloves', 'balls')}}
+                                                                   'formations', 'boots', 'gloves', 'balls',
+                                                                   *package.LOOK_LISTS.values()) if k in m}}
             job.state = 'done'
             log.info('export: %s in %.1f s with %s thread(s)', file_name, time.time() - job.started_at, job.workers)
         except package.ExportCancelled:

@@ -20,6 +20,7 @@ const STEP_LABELS: Record<ExportStep, MessageKey> = {
   adboards: 'export.stepAdboards',
   formations: 'export.stepFormations',
   equipment: 'export.stepEquipment',
+  looks: 'export.stepLooks',
   write: 'export.stepWrite',
 }
 const ITEM_LABELS: Record<string, MessageKey> = {
@@ -33,6 +34,11 @@ const ITEM_LABELS: Record<string, MessageKey> = {
   boot: 'export.itemBoot',
   glove: 'export.itemGlove',
   ball: 'export.itemBall',
+  eyes: 'export.itemEyes',
+  hair: 'export.itemHair',
+  beard: 'export.itemBeard',
+  numberfont: 'export.itemNumberFont',
+  namefont: 'export.itemNameFont',
   file: 'export.itemFile',
 }
 const WRITE_WEIGHT = 0.3 // share of the bar the zip takes (the items take the rest)

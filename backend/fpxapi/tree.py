@@ -3,32 +3,41 @@
 Node keys (ids of the loaded game):
   nation:<id>          its leagues
   league:<id>          its board files (part) and its teams
-  team:<id>            its stadium, ball and board files (parts) and its roster
-  player:<team>:<id>   a player of a team's roster (team 0 = a player that goes without a team); its boot and glove
-  stadium:<team> ball:<team> adboards:<team>   parts of a team
+  team:<id>            its stadium, ball, board files and kit fonts (parts) and its roster
+  player:<team>:<id>   a player of a team's roster (team 0 = a player that goes without a team); its boot, glove and
+                       the generic eyes, hair and beard the game shows on him (fpx.looks.player_parts)
+  stadium:<team> ball:<team> adboards:<team> fonts:<team>   parts of a team (fonts: the files of its kits' fonts)
   teamformation:<team> the formation the team plays: shown only, it always goes with the team (no checkbox of its own;
                        the destination decides what to do with it, never a package of a team without its formation)
   chants:<team>         the team's chant recordings
   chant:<team>:<id>     one recording picked for that team
   leagueboards:<id>    the board files of a league
-  boot:<team>:<player> glove:<team>:<player>   parts of a player
-  onestadium:<id> adboard:<file name> oneformation:<id> gear:<boots|gloves|balls>:<code>   items picked on their own
-  group:<players|stadiums|adboards|formations|boots|gloves|balls>   the items that go on their own, together
+  boot:<team>:<player> glove:<team>:<player> eyes:<team>:<player> hair:<team>:<player> beard:<team>:<player>
+                       parts of a player
+  onestadium:<id> adboard:<file name> oneformation:<id> gear:<list>:<code>   items picked on their own (list: boots,
+                       gloves, balls, eyes, hair, beards, number_fonts, name_fonts)
+  group:<players|stadiums|adboards|formations|<list>>   the items that go on their own, together
   root                 everything in the basket
 
 A part is left out by naming it in the basket's `off`: {"team:<id>": ["stadium", "ball", "adboards"],
-"league:<id>": ["adboards"], "player:<id>": ["boot", "glove"]}; anything not named there goes with its owner.
+"league:<id>": ["adboards"], "player:<id>": ["boot", "glove", "eyes", "hair", "beard"]}; anything not named there
+goes with its owner.
 
 States: full = the item and everything inside; only = the item without anything inside; part = some of it;
 none = nothing of it.
 """
-from fpx import fifa14
+from fpx import fifa14, looks
 
-TEAM_PARTS = ('stadium', 'ball', 'adboards')
-PLAYER_PARTS = ('boot', 'glove')
+TEAM_PARTS = ('stadium', 'ball', 'adboards', 'fonts')
+GEAR_PARTS = ('boot', 'glove')
+PLAYER_PARTS = (*GEAR_PARTS, *looks.PLAYER_KINDS)
 GEAR_COLUMN = {'boot': 'shoetypecode', 'glove': 'gkglovetypecode'}
-GROUPS = ('players', 'stadiums', 'adboards', 'formations', 'boots', 'gloves', 'balls')
-OWNED_LISTS = ('stadiums', 'adboards', 'boots', 'gloves', 'balls')  # can go on their own or as a part of something
+# the list of items picked on their own of each part of a player, and of the kit fonts
+PART_LIST = {'boot': 'boots', 'glove': 'gloves', 'eyes': 'eyes', 'hair': 'hair', 'beard': 'beards'}
+FONT_LIST = {'numberfont': 'number_fonts', 'namefont': 'name_fonts'}
+GEAR_LISTS = ('boots', 'gloves', 'balls', 'eyes', 'hair', 'beards', 'number_fonts', 'name_fonts')
+GROUPS = ('players', 'stadiums', 'adboards', 'formations', *GEAR_LISTS)
+OWNED_LISTS = ('stadiums', 'adboards', *GEAR_LISTS)  # can go on their own or as a part of something
 MODES = ('all', 'none', 'only')
 
 
@@ -45,7 +54,7 @@ def parse(key: str) -> tuple[str, list]:
         return kind, [rest]
     if kind == 'gear':
         lst, _, code = rest.partition(':')
-        if lst in ('boots', 'gloves', 'balls') and code.isdigit():
+        if lst in GEAR_LISTS and code.isdigit():
             return kind, [lst, int(code)]
         raise ValueError(key)
     if kind == 'chant':
@@ -55,7 +64,8 @@ def parse(key: str) -> tuple[str, list]:
         raise ValueError(key)
     parts = rest.split(':')
     size = {'nation': 1, 'league': 1, 'team': 1, 'stadium': 1, 'ball': 1, 'adboards': 1, 'leagueboards': 1,
-            'chants': 1, 'onestadium': 1, 'oneformation': 1, 'player': 2, 'boot': 2, 'glove': 2}.get(kind)
+            'chants': 1, 'onestadium': 1, 'oneformation': 1, 'fonts': 1, 'player': 2,
+            **{k: 2 for k in PLAYER_PARTS}}.get(kind)
     if size is None or len(parts) != size or not all(p.isdigit() for p in parts):
         raise ValueError(key)
     return kind, [int(p) for p in parts]
@@ -71,6 +81,7 @@ class Tree:
         self.src = src
         self._states: dict[str, str] = {}
         self._wearers: dict[tuple[str, int], set[int]] | None = None
+        self._looks: dict[int, dict[str, int]] = {}
 
     # -- the basket
     def off(self, owner: str) -> list[str]:
@@ -87,6 +98,12 @@ class Tree:
 
     # -- the game
     def gear_code(self, kind: str, pid: int) -> int | None:
+        """The code of a part of the player: his boot or glove, or the generic eyes, hair or beard the game shows on
+        him (None: he has none)."""
+        if kind not in GEAR_COLUMN:
+            if pid not in self._looks:
+                self._looks[pid] = looks.player_parts(self.src, pid)
+            return self._looks[pid].get(kind)
         code = (self.src.players.get(pid) or {}).get(GEAR_COLUMN[kind])
         return code if isinstance(code, int) and code > 0 else None
 
@@ -105,6 +122,8 @@ class Tree:
             out.append('ball')
         if self.src.team_adboards(tid):
             out.append('adboards')
+        if any(looks.team_fonts(self.src, tid).values()):
+            out.append('fonts')
         return out
 
     def children(self, key: str) -> list[str]:
@@ -382,9 +401,10 @@ def board_name(path: str) -> str:
 
 
 def with_owners(d: dict, src: fifa14.Fifa14Source) -> dict[str, dict]:
-    """The stadiums, board files, boots, gloves and balls that go as a part of something else of the basket, by
-    list: {stadiums: {id: [owner key]}, adboards: {file name: [...]}, boots|gloves|balls: {code: [...]}}. Owner
-    keys: team:<id>, league:<id>, player:<id>. A part left out (the basket's `off`) does not count."""
+    """The stadiums, board files, boots, gloves, balls, generic eyes, hair and beards and kit fonts that go as a part
+    of something else of the basket, by list: {stadiums: {id: [owner key]}, adboards: {file name: [...]},
+    <GEAR_LISTS>: {code: [...]}}. Owner keys: team:<id>, league:<id>, player:<id>. A part left out (the basket's
+    `off`) does not count. The fonts are the ones the kits' rows name."""
     off = d.get('off', {})
     out: dict[str, dict] = {lst: {} for lst in OWNED_LISTS}
 
@@ -406,27 +426,34 @@ def with_owners(d: dict, src: fifa14.Fifa14Source) -> dict[str, dict]:
         ball = (src.teams.get(tid) or {}).get('balltype')
         if 'ball' not in parts_off and isinstance(ball, int) and ball > 0:
             add('balls', ball, f'team:{tid}')
+        if 'fonts' not in parts_off:
+            for kind, fonts in looks.team_fonts(src, tid).items():
+                for font in fonts:
+                    add(FONT_LIST[kind], font, f'team:{tid}')
     for lid in d['leagues']:
         if 'adboards' not in off.get(f'league:{lid}', []):
             for b in src.league_adboards(lid):
                 add('adboards', board_name(b['path']), f'league:{lid}')
     for pid in players:
         row = src.players.get(pid) or {}
-        for kind, lst in (('boot', 'boots'), ('glove', 'gloves')):
+        for kind in GEAR_PARTS:
             code = row.get(GEAR_COLUMN[kind])
             if isinstance(code, int) and code > 0 and kind not in off.get(f'player:{pid}', []):
-                add(lst, code, f'player:{pid}')
+                add(PART_LIST[kind], code, f'player:{pid}')
+        for kind, code in looks.player_parts(src, pid).items():
+            if kind not in off.get(f'player:{pid}', []):
+                add(PART_LIST[kind], code, f'player:{pid}')
     return out
 
 
 def package_counts(d: dict, src: fifa14.Fifa14Source, idx) -> dict[str, int]:
-    """How many stadiums, board files, boots, gloves and balls the package takes (the same rules as the package:
-    the ones picked on their own plus the parts of the teams, leagues and players that are not left out; a boot,
-    glove or ball counts only when the game has its files)."""
+    """How many stadiums, board files, boots, gloves, balls, generic eyes, hair and beards and kit fonts the package
+    takes (the same rules as the package: the ones picked on their own plus the parts of the teams, leagues and
+    players that are not left out; an item counts only when the game has its files)."""
     owned = with_owners(d, src)
     stadiums = set(d['stadiums']) | set(owned['stadiums'])
     names = {board_name(b) for b in d['adboards']} | set(owned['adboards'])
-    gear = {lst: set(d[lst]) | set(owned[lst]) for lst in ('boots', 'gloves', 'balls')}
+    gear = {lst: set(d[lst]) | set(owned[lst]) for lst in GEAR_LISTS}
     return {'stadiums': len(stadiums), 'adboards': len(names),
             **{lst: len({c for c in codes if c in idx.equipment[lst]}) for lst, codes in gear.items()}}
 
@@ -481,6 +508,8 @@ def node_view(tree: Tree, idx, key: str, with_inside: bool = False) -> dict:
         out['count_files'] = len(src.team_adboards(ids[0]))
     elif kind == 'leagueboards':
         out['count_files'] = len(src.league_adboards(ids[0]))
+    elif kind == 'fonts':
+        out['count_files'] = sum(len(f) for f in looks.team_fonts(src, ids[0]).values())
     elif kind == 'chant':
         if chant := src.team_chants(ids[0]).get(ids[1]):
             out['name'] = chant.name
@@ -488,7 +517,7 @@ def node_view(tree: Tree, idx, key: str, with_inside: bool = False) -> dict:
     elif kind in PLAYER_PARTS:
         code = tree.gear_code(kind, ids[1])
         out['code'] = code
-        out['name'] = (idx.equipment[kind + 's'].get(code) or {}).get('name')
+        out['name'] = (idx.equipment[PART_LIST[kind]].get(code) or {}).get('name')
         out['shared'] = len(tree.wearers(kind, code) - {ids[1]})  # other players of the basket that take it
     elif kind == 'gear':
         out['code'] = ids[1]

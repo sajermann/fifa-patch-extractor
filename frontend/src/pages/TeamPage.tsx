@@ -647,7 +647,11 @@ function Kits({ data }: { data: TeamDetail }) {
   const wearer = wearerOf(data.roster, kit.type)
   const preview = previewKit(token, data.id, kit.type, { collar: kit.fields.jerseycollargeometrytype ?? 0, number: wearer.number, name: wearer.name })
   return (
-    <Section title={t('kit.title')} description={t('kit.hint')}>
+    <Section
+      title={t('kit.title')}
+      description={t('kit.hint')}
+      action={<PartToggle nodeKey={`fonts:${data.id}`} state={data.basket_parts.fonts ?? null} label={t('kitFonts.inPackage')} hint={t('kitFonts.inPackageHint')} />}
+    >
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-4 2xl:grid-cols-2">
           {data.kits.map((k) => (

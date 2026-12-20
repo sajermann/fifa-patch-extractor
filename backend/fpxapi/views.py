@@ -3,7 +3,7 @@ sorting and pagination of the lists (always here, never in the browser) and the 
 import math
 import unicodedata
 
-from fpx import equipment, fifa14, stadium3d
+from fpx import equipment, fifa14, looks, stadium3d
 
 PAGE_SIZES = (25, 50, 100)
 DEFAULT_PAGE_SIZE = 50
@@ -51,9 +51,11 @@ class Index:
         self.stadiums = {sid: self._stadium_row(sid) for sid in src.stadiums}
         self.adboards = {name: self._adboard_row(b) for name, b in src.all_adboards.items()}
         self.formations = {fid: self._formation_row(fid) for fid in src.formations}
-        # boots, gloves, balls: {code: row}
+        # boots, gloves, balls, generic eyes, hair and beards, kit fonts: {list: {code: row}}
         self.equipment = {EQUIPMENT_LISTS[k]: {c: self._equipment_row(i) for c, i in equipment.items(src, k).items()}
                           for k in equipment.KINDS}
+        self.equipment.update({EQUIPMENT_LISTS[k]: {c: self._equipment_row(i) for c, i in looks.items(src, k).items()}
+                               for k in looks.KINDS})
         self._search = {
             'nations': {i: fold(' '.join([str(i), *self.src.nation_all_names(i).values()])) for i in self.nations},
             'leagues': {i: fold(' '.join([str(i), *self.src.league_all_names(i).values()])) for i in self.leagues},
@@ -227,7 +229,7 @@ class Index:
     def _equipment_row(item: dict) -> dict:
         """A boot, glove or ball of the list: its code, name (None = the game has none), how many players or teams use
         it, whether its list table has it (gloves: None, they have none) and how many files it has."""
-        return {'id': item['code'], 'name': item['name'], 'wearers': item['wearers'], 'listed': item['listed'],
+        return {'id': item['code'], 'name': item['name'], 'wearers': item['wearers'], 'listed': item.get('listed'),
                 'files': len(item['files'])}
 
     # ---- lists --------------------------------------------------------------------------------------------------
@@ -241,7 +243,8 @@ class Index:
         return [i for i in ids if all(w in texts[i] for w in words)]
 
 
-EQUIPMENT_LISTS = {'boot': 'boots', 'glove': 'gloves', 'ball': 'balls'}
+EQUIPMENT_LISTS = {'boot': 'boots', 'glove': 'gloves', 'ball': 'balls', 'eyes': 'eyes', 'hair': 'hair',
+                   'beard': 'beards', 'numberfont': 'number_fonts', 'namefont': 'name_fonts'}
 EQUIPMENT_KIND = {v: k for k, v in EQUIPMENT_LISTS.items()}
 
 SORTS = {

@@ -7,21 +7,26 @@ import { BasketCheckVia } from '@/components/common/detail'
 import { EquipmentImage } from '@/components/common/pictures'
 import { useI18n, type MessageKey } from '@/i18n'
 import { usePageLabel } from '@/lib/back'
+import { equipmentNav, equipmentPath } from '@/lib/equipment'
 import { FilterBar, FilterSelect, LIST_PAGE, Pager, ScrollTable, SearchInput, SortHead, useListState } from '@/lib/list'
 import { useBasketOp, useList } from '@/state/queries'
 import { BasketFilter } from './LeaguesPage'
 
 const FILTERS = ['q', 'used', 'in_basket'] as const
 
-/** The size of each kind's picture in the list (a boot is wide, a glove and a ball are round-ish). */
-const THUMB: Record<EquipmentKind, string> = { boots: 'h-7 w-14', gloves: 'size-8', balls: 'size-8' }
+/** The size of each kind's picture in the list (a boot and a font are wide, the others round-ish). */
+const THUMB: Record<EquipmentKind, string> = {
+  boots: 'h-7 w-14', gloves: 'size-8', balls: 'size-8', eyes: 'size-8 rounded-full', hair: 'size-9', beards: 'size-9',
+  number_fonts: 'h-7 w-14 rounded', name_fonts: 'h-7 w-14 rounded',
+}
 
-/** The boots, goalkeeper gloves or balls of the game (same list as the adboards): each with its picture, name, code
- * and who uses it. One can go alone in the package. */
-export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
+/** The boots, goalkeeper gloves, balls, generic eyes, hair and beards or kit fonts of the game (same list as the
+ * adboards): each with its picture, name, code and who uses it. One can go alone in the package. `switcher`: what
+ * goes beside the filters (the fonts' type). */
+export function EquipmentPage({ kind, switcher }: { kind: EquipmentKind; switcher?: React.ReactNode }) {
   const { t } = useI18n()
   const k = (key: string, vars?: Record<string, string | number>) => t(`${kind}.${key}` as MessageKey, vars)
-  usePageLabel(t(`nav.${kind}` as MessageKey))
+  usePageLabel(t(`nav.${equipmentNav(kind)}` as MessageKey))
   const list = useListState(FILTERS)
   const { data, isFetching } = useList(kind, list.request, (p) => api.equipment(kind, p))
   const op = useBasketOp()
@@ -34,6 +39,7 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
         <p className="text-sm text-muted-foreground">{k('subtitle')}</p>
       </div>
       <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
+        {switcher}
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={k('search')} />
         <FilterSelect
           value={list.values.used}
@@ -60,7 +66,7 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
         </TableHeader>
         <TableBody className={isFetching ? 'opacity-70' : undefined}>
           {data?.items.map((e) => {
-            const name = e.name ?? t('equipment.unnamed', { code: e.id })
+            const name = e.name ?? k('itemName', { code: e.id })
             return (
               <TableRow key={e.id}>
                 <TableCell>
@@ -74,7 +80,7 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
                   <EquipmentImage kind={kind} code={e.id} size={128} className={`${THUMB[kind]} object-contain`} />
                 </TableCell>
                 <TableCell data-grow>
-                  <Link to={`/${kind}/${e.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+                  <Link to={equipmentPath(kind, e.id)} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
                     {name}
                   </Link>
                 </TableCell>

@@ -4,7 +4,7 @@ import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { EquipmentKind } from '@/api/types'
+import type { GearKind } from '@/api/types'
 import { useI18n } from '@/i18n'
 
 type Loaded = {
@@ -20,7 +20,7 @@ const VIEWS = {
 } as const
 
 /** The Studio's camera and lighting, with the source game's meshes already in meters. */
-export default function EquipmentPreview({ kind, code, token }: { kind: EquipmentKind; code: number; token: string }) {
+export default function EquipmentPreview({ kind, code, token }: { kind: GearKind; code: number; token: string }) {
   const { t } = useI18n()
   const [item, setItem] = useState<Loaded | 'failed'>()
   const view = VIEWS[kind]

@@ -57,7 +57,8 @@ game/<game path>                   files as the game reads them (chunked contain
   "credits": { "text": "…", "url": "https://…" } | null,
   "leagues": [League], "teams": [Team], "players": [Player], "nations": [Nation], "stadiums": [Stadium],
   "adboards": [Adboard], "formations": [Formation],
-  "boots": [Equipment], "gloves": [Equipment], "balls": [Equipment]
+  "boots": [Equipment], "gloves": [Equipment], "balls": [Equipment],
+  "eyes": [Look], "hair": [Look], "beards": [Look], "number_fonts": [Look], "name_fonts": [Look]
 }
 ```
 
@@ -109,6 +110,8 @@ is the kit's `teamkits` row. A patch may bring scripts that change them per team
 the game uses before the font of the row. So `file` / `source_path` say which file draws it; `id` and `color` are only
 the font and color numbers asked for, and two kits with the same `id` and `color` may have different files. Packages
 made before 03/12/2026 have only what the row says (`raw.teamkits` always has the rows as stored).
+The user may leave a team's font files out: its kits then have the font `id` and `color` without `file` /
+`source_path` (the destination picks a font of its own).
 `ink_color` is the color the number font file really shows (some club fonts ignore the palette index).
 
 ### Player
@@ -134,7 +137,8 @@ made before 03/12/2026 have only what the row says (`raw.teamkits` always has th
 generic part of the player's `eyecolorcode` / `hairtypecode`; a patch may change these files or add codes of its
 own). The codes of the exported players without a `face` (a generic head) and of those whose `face` lacks its
 eyes, its hair or its hair seen from afar (hair code 0 = no hair: none). Optional (packages made before it have
-none; packages made before 28/11/2026 have only the codes of the faces that lack a part).
+none; packages made before 28/11/2026 have only the codes of the faces that lack a part). The user may leave a
+player's generic eyes, hair or beard out: its code is then not taken for him.
 
 | field | meaning |
 |---|---|
@@ -217,6 +221,20 @@ read as empty lists.
 | `files` | `{game path: zip path}` of every file of that code as the source has it: boot `shoe_<code>.rx3` + `shoe_<code>_<design>_textures.rx3`, glove `gkglove_<code>.rx3` + `gkglove_<code>_textures.rx3`, ball `ball_<code>.rx3` + `ball_<code>_textures.rx3` + the match settings picture `data/ui/artassets/settingsimg/ball_<code>.big` |
 | `picture?` | balls: `{image, source_path, original?}` of the match settings picture, decoded |
 | `raw` | boots: the `playerboots` rows of the code; balls: the `teamballs` rows; gloves: none |
+
+### Look (generic eyes, hair, beards and kit fonts picked on their own)
+
+Generic eyes, hair and beards and kit fonts the user picked on their own, as the source game has them (a patch may
+change the game's or add codes of its own). The ones the exported players and kits use go in `generic_parts` and in
+the kits (`file` of each font), not here; a code may be in both. Missing in packages made before them: read as empty
+lists.
+
+| field | meaning |
+|---|---|
+| `source_id` | the code in the source: `eyecolorcode` (eyes), `hairtypecode` (hair), `facialhairtypecode` (beards), the font id of `numberfonttype` / `shortsnumberfonttype` (number fonts) or of `jerseynamefonttype` (name fonts) |
+| `name` | name fonts: the font's family name, when the file has one; else null |
+| `files` | `{game path: zip path}` of every file of that code as the source has it: eyes `heads/eyes_<code>_1_textures.rx3`; hair `hair/hair_<code>_1_0.rx3` + `hair_<code>_1_textures.rx3` (+ `hairlod/hairlod_<code>_1_0.rx3`); beard every `faces/face_0_1_0_<eyebrowcode>_<sideburnscode>_<facialhaircolorcode>_<code>_<skintypecode>_<skintonecode>_textures.rx3`; number font every `kitnumbers/kitnumbers_<code>_<color>.rx3` (one per color code); name font `jerseyfonts/font_<code>.ttf` |
+| `raw` | none (`{}`) |
 
 ## Versions
 

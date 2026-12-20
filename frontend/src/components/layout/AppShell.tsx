@@ -1,4 +1,4 @@
-import { Footprints, FolderOpen, Globe, Hand, Heart, Landmark, LayoutGrid, Loader2, Megaphone, Package, Settings, Shield, Trophy, Users, Volleyball } from 'lucide-react'
+import { CaseSensitive, Eye, Footprints, FolderOpen, Globe, Hand, Heart, Landmark, LayoutGrid, Loader2, Megaphone, Package, Scissors, Settings, Shield, Smile, Trophy, Users, Volleyball } from 'lucide-react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useI18n, type MessageKey } from '@/i18n'
@@ -22,9 +22,19 @@ const NAV: { to: string; label: MessageKey; icon: typeof Trophy }[] = [
   { to: '/boots', label: 'nav.boots', icon: Footprints },
   { to: '/gloves', label: 'nav.gloves', icon: Hand },
   { to: '/balls', label: 'nav.balls', icon: Volleyball },
+  { to: '/eyes', label: 'nav.eyes', icon: Eye },
+  { to: '/hair', label: 'nav.hair', icon: Scissors },
+  { to: '/beards', label: 'nav.beards', icon: Smile },
+  { to: '/fonts', label: 'nav.fonts', icon: CaseSensitive },
 ]
 
-type CountKey = 'nations' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'adboards' | 'formations' | 'boots' | 'gloves' | 'balls'
+type CountKey = 'nations' | 'leagues' | 'teams' | 'players' | 'stadiums' | 'adboards' | 'formations' | 'boots' | 'gloves' | 'balls' | 'eyes' | 'hair' | 'beards' | 'number_fonts' | 'name_fonts'
+
+/** How many of a menu entry the game has (the fonts: numbers and names). */
+function navCount(counts: Partial<Record<CountKey, number>>, to: string): number | undefined {
+  if (to === '/fonts') return counts.number_fonts === undefined ? undefined : (counts.number_fonts ?? 0) + (counts.name_fonts ?? 0)
+  return counts[to.slice(1) as CountKey]
+}
 
 function NavItem({ to, label, icon: Icon, extra }: { to: string; label: MessageKey; icon: typeof Trophy; extra?: React.ReactNode }) {
   const { t } = useI18n()
@@ -65,7 +75,8 @@ export function AppShell() {
   const status = useStatus().data
   const { pathname } = useLocation()
   const basket = status?.basket
-  const gear = basket ? (basket.boots ?? 0) + (basket.gloves ?? 0) + (basket.balls ?? 0) : 0
+  const looks = basket ? (basket.eyes ?? 0) + (basket.hair ?? 0) + (basket.beards ?? 0) + (basket.number_fonts ?? 0) + (basket.name_fonts ?? 0) : 0
+  const gear = basket ? (basket.boots ?? 0) + (basket.gloves ?? 0) + (basket.balls ?? 0) + looks : 0
   const total = basket ? basket.nations + basket.leagues + basket.teams + basket.players + basket.stadiums + (basket.adboards ?? 0) + (basket.formations ?? 0) + gear : 0
   const source = status?.source
   return (
@@ -82,7 +93,7 @@ export function AppShell() {
           <NavItem to="/source" label="nav.source" icon={FolderOpen} extra={source?.state === 'loading' ? <Loader2 className="size-3.5 animate-spin" /> : undefined} />
           <div className="my-2 border-t" />
           {NAV.map((n) => (
-            <NavItem key={n.to} {...n} extra={source?.counts ? <span className="text-xs text-muted-foreground tabular-nums">{source.counts[n.to.slice(1) as CountKey]}</span> : undefined} />
+            <NavItem key={n.to} {...n} extra={source?.counts ? <span className="text-xs text-muted-foreground tabular-nums">{navCount(source.counts, n.to)}</span> : undefined} />
           ))}
           <div className="my-2 border-t" />
           <NavItem
@@ -136,7 +147,7 @@ export function AppShell() {
           </span>
           {basket && total > 0 && (
             <NavLink to="/export" className="text-xs text-muted-foreground hover:text-foreground">
-              {t('header.basket', { boots: basket.boots ?? 0, gloves: basket.gloves ?? 0, balls: basket.balls ?? 0, adboards: basket.adboards ?? 0, formations: basket.formations ?? 0, stadiums: basket.stadiums, nations: basket.nations, leagues: basket.leagues, teams: basket.teams, players: basket.players })}
+              {t('header.basket', { looks, boots: basket.boots ?? 0, gloves: basket.gloves ?? 0, balls: basket.balls ?? 0, adboards: basket.adboards ?? 0, formations: basket.formations ?? 0, stadiums: basket.stadiums, nations: basket.nations, leagues: basket.leagues, teams: basket.teams, players: basket.players })}
             </NavLink>
           )}
           <NotificationBell />
