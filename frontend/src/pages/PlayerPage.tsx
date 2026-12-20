@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/api/client'
 import type { AccessoryPlace, AccessoryPlaces, PlayerDetail } from '@/api/types'
 import { Badge, BasketCheck, Facts, OverallBadge, Rating, RawTable, Section } from '@/components/common/detail'
-import { EquipmentImage, Flag, Photo } from '@/components/common/pictures'
+import { Crest, EquipmentImage, Flag, Photo } from '@/components/common/pictures'
 import { Preview3D } from '@/components/common/Preview3D'
 import { previewKit } from '@/lib/preview'
 import { DetailSelect, PartToggle, SelectAllHead } from '@/components/common/selectionTree'
@@ -450,9 +450,12 @@ function DataTab({ data }: { data: PlayerDetail }) {
                   <BasketCheck checked={tm.picked} disabled={op.isPending} label={t('players.pickInTeam')} onChange={(v) => pick(tm.id, v)} />
                 </TableCell>
                 <TableCell>
-                  <Link to={`/teams/${tm.id}?tab=roster`} className="font-medium hover:underline">
-                    {tm.name ?? `#${tm.id}`}
-                  </Link>
+                  <span className="flex items-center gap-2">
+                    <Crest id={tm.id} size={64} className="size-8 shrink-0 rounded-full bg-muted object-cover" />
+                    <Link to={`/teams/${tm.id}?tab=roster`} className="font-medium underline-offset-4 hover:underline">
+                      {tm.name ?? `#${tm.id}`}
+                    </Link>
+                  </span>
                 </TableCell>
                 <TableCell className="text-center tabular-nums">{tm.jersey_number ?? '—'}</TableCell>
                 <TableCell className="text-center">

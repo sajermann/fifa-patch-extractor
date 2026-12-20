@@ -4,7 +4,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { api } from '@/api/client'
 import { RowSelect, SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
 import { Badge, OverallBadge } from '@/components/common/detail'
-import { Flag, Photo } from '@/components/common/pictures'
+import { Photo } from '@/components/common/pictures'
 import { useI18n } from '@/i18n'
 import { FilterBar, FilterSelect, LIST_PAGE, Pager, ScrollTable, SearchInput, SortHead, useListState } from '@/lib/list'
 import { useBasketOp, useList, useOptions } from '@/state/queries'
@@ -90,7 +90,13 @@ export function PlayersPage() {
                   )}
                 </div>
               </TableCell>
-              <TableCell className="text-right">{p.team ?? '—'}</TableCell>
+              <TableCell className="text-right">
+                {p.team_id != null && p.team ? (
+                  <Link to={`/teams/${p.team_id}`} className="underline-offset-4 hover:underline focus-visible:underline">
+                    {p.team}
+                  </Link>
+                ) : (p.team ?? '—')}
+              </TableCell>
               <TableCell className="text-center">
                 <OverallBadge value={p.overall} />
               </TableCell>
@@ -98,10 +104,11 @@ export function PlayersPage() {
               <TableCell className="text-center tabular-nums">{p.birthdate_suspect ? <Badge tone="warn">?</Badge> : (p.birthdate ?? '—')}</TableCell>
               <TableCell className="text-center text-muted-foreground tabular-nums">{p.id}</TableCell>
               <TableCell>
-                <span className="inline-flex items-center gap-2">
-                  <Flag id={p.nationality_id} className="h-3.5 w-5" />
-                  {p.nationality ?? '—'}
-                </span>
+                {p.nationality_id != null && p.nationality ? (
+                  <Link to={`/nations/${p.nationality_id}`} className="underline-offset-4 hover:underline focus-visible:underline">
+                    {p.nationality}
+                  </Link>
+                ) : (p.nationality ?? '—')}
               </TableCell>
             </TableRow>
           ))}
