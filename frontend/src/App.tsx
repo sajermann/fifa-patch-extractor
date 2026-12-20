@@ -93,6 +93,7 @@ export default function App() {
                     <Route path="gloves" element={<EquipmentPage key="gloves" kind="gloves" />} />
                     <Route path="gloves/:id" element={<EquipmentDetailPage kind="gloves" />} />
                     <Route path="balls" element={<EquipmentPage key="balls" kind="balls" />} />
+                    <Route path="balls/:id" element={<EquipmentDetailPage kind="balls" />} />
                     <Route path="stadiums/:id" element={<StadiumPage />} />
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />

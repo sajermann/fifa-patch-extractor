@@ -304,23 +304,23 @@ def list_equipment(kind: str, q: str = '', used: Optional[str] = None, in_basket
 
 @app.get('/api/equipment/{kind}/{code}')
 def equipment_detail(kind: str, code: int):
-    """A boot or glove's files and every player who wears it, regardless of the basket."""
+    """The equipment's files and the players or teams that use it, regardless of the basket."""
     one = views.EQUIPMENT_KIND.get(kind)
-    if one not in tree.GEAR_COLUMN:
+    if one is None:
         raise ApiError(404, 'not_found')
     src, idx = ready()
     row = idx.equipment[kind].get(code)
     if row is None:
         raise ApiError(404, 'not_found')
     files = equipment.code_files(one, code, src.files.list(equipment.folder(one)))
-    column = tree.GEAR_COLUMN[one]
-    players = [{'id': pid, 'name': idx.players[pid]['name']}
-               for pid, raw in src.players.items() if raw.get(column) == code]
-    players.sort(key=lambda player: (views.fold(player['name']), player['id']))
+    table, column, *_ = equipment.EQUIPMENT[one]
+    raw_rows, summaries = (src.teams, idx.teams) if table == 'teams' else (src.players, idx.players)
+    users = [{'id': oid, 'name': summaries[oid]['name']} for oid, raw in raw_rows.items() if raw.get(column) == code]
+    users.sort(key=lambda user: (views.fold(user['name']), user['id']))
     return {**_with_basket(kind, [row])[0],
             'mesh': equipment.mesh_path(one, code).rsplit('/', 1)[-1],
             'textures': [path.rsplit('/', 1)[-1] for path in files if path.endswith('_textures.rx3')],
-            'players': players}
+            table: users}
 
 
 @app.get('/api/leagues')

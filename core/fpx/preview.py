@@ -37,6 +37,7 @@ MESHES = {
     'legs': 'body/legs_1_{code}.rx3',
     'shoes': 'shoe/shoe_{code}.rx3',
     'gloves': 'gkglove/gkglove_{code}.rx3',
+    'ball': 'ball/ball_{code}.rx3',
 }
 # texture -> (file, texture name or None for the first one, keep alpha)
 TEXTURES = {
@@ -45,6 +46,7 @@ TEXTURES = {
     'skin': ('body/skin_{code}_textures.rx3', None),
     'shoe': ('shoe/shoe_{code}_0_textures.rx3', 'shoe_cm'),
     'glove': ('gkglove/gkglove_{code}_textures.rx3', None),
+    'ball': ('ball/ball_{code}_textures.rx3', 'ball_cm'),
     'jersey-shade': ('kit/jersey_{code}_0_textures.rx3', 'jersey_am'),
     'shorts-shade': ('kit/shorts_0_0_textures.rx3', 'shorts_am'),
 }
@@ -142,9 +144,10 @@ def _png(img):
     return buf.getvalue()
 
 
-def _glb_mesh(name, m):
+def _glb_mesh(name, m, triangulate=False):
     a = m['attrs']
-    out = {'name': name, 'indices': m['indices'],
+    indices = equipment.triangles(m['indices']).ravel().tolist() if triangulate else m['indices']
+    out = {'name': name, 'indices': indices,
            'positions': [[c * CM_TO_M for c in p[:3]] for p in a['p0']],
            'uvs': a.get('t0'), 'uvs1': a.get('t1')}
     if 'n0' in a:
@@ -171,7 +174,8 @@ def mesh_glb(files, part: str, code: int, collar: int = 0, real: bool = False) -
         meshes = rx3mesh.meshes(d)
     except (ValueError, IndexError, KeyError) as e:  # struct.error is a ValueError
         raise PreviewError(f'{part} {code}: {e}')
-    return gltf.write_glb([_glb_mesh(_node(part, m['name']), m) for m in meshes])
+    # Ball meshes can use triangle strips. GLB primitives here take triangle lists.
+    return gltf.write_glb([_glb_mesh(_node(part, m['name']), m, triangulate=part == 'ball') for m in meshes])
 
 
 @lru_cache(maxsize=128)

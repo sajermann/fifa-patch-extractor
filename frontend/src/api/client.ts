@@ -30,7 +30,6 @@ import type {
   NotificationQuery,
   NotificationSelection,
   EquipmentDetail,
-  PlayerEquipmentKind,
 } from './types'
 
 /** Error of the backend; `message` is in the interface language when the app knows its code. */
@@ -100,7 +99,7 @@ export const api = {
   stadiums: (p: ListParams) => get<Page<StadiumRow>>(`/api/stadiums${query(p)}`),
   adboards: (p: ListParams) => get<Page<AdboardRow>>(`/api/adboards${query(p)}`),
   equipment: (kind: EquipmentKind, p: ListParams) => get<Page<EquipmentRow>>(`/api/equipment/${kind}${query(p)}`),
-  equipmentDetail: (kind: PlayerEquipmentKind, id: number) => get<EquipmentDetail>(`/api/equipment/${kind}/${id}`),
+  equipmentDetail: (kind: EquipmentKind, id: number) => get<EquipmentDetail>(`/api/equipment/${kind}/${id}`),
   nations: (p: ListParams) => get<Page<NationRow>>(`/api/nations${query(p)}`),
   leagues: (p: ListParams) => get<Page<LeagueRow>>(`/api/leagues${query(p)}`),
   teams: (p: ListParams) => get<Page<TeamRow>>(`/api/teams${query(p)}`),

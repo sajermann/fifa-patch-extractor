@@ -4,7 +4,7 @@ import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { PlayerEquipmentKind } from '@/api/types'
+import type { EquipmentKind } from '@/api/types'
 import { useI18n } from '@/i18n'
 
 type Loaded = {
@@ -14,12 +14,13 @@ type Loaded = {
 }
 
 const VIEWS = {
-  boots: { mesh: 'shoes', texture: 'shoe', offset: [0.62, 0.22, 0.58], minDistance: 0.2 },
-  gloves: { mesh: 'gloves', texture: 'glove', offset: [0.32, 0.28, 0.42], minDistance: 0.15 },
+  boots: { mesh: 'shoes', texture: 'shoe', offset: [0.62, 0.22, 0.58], near: 0.02, minDistance: 0.2, maxDistance: 2.5 },
+  gloves: { mesh: 'gloves', texture: 'glove', offset: [0.32, 0.28, 0.42], near: 0.02, minDistance: 0.15, maxDistance: 2.5 },
+  balls: { mesh: 'ball', texture: 'ball', offset: [0.25, 0.12, 0.42], near: 0.01, minDistance: 0.18, maxDistance: 1.5 },
 } as const
 
 /** The Studio's camera and lighting, with the source game's meshes already in meters. */
-export default function EquipmentPreview({ kind, code, token }: { kind: PlayerEquipmentKind; code: number; token: string }) {
+export default function EquipmentPreview({ kind, code, token }: { kind: EquipmentKind; code: number; token: string }) {
   const { t } = useI18n()
   const [item, setItem] = useState<Loaded | 'failed'>()
   const view = VIEWS[kind]
@@ -88,7 +89,7 @@ export default function EquipmentPreview({ kind, code, token }: { kind: PlayerEq
       camera={{
         position: [target[0] + x, target[1] + y, target[2] + z],
         fov: 30,
-        near: 0.02,
+        near: view.near,
         far: 10,
       }}
       title={t('equipment.previewControls')}
@@ -103,7 +104,7 @@ export default function EquipmentPreview({ kind, code, token }: { kind: PlayerEq
           <meshStandardMaterial map={map} roughness={0.55} metalness={0} side={THREE.DoubleSide} />
         </mesh>
       ))}
-      <OrbitControls makeDefault target={target} minDistance={view.minDistance} maxDistance={2.5} />
+      <OrbitControls makeDefault target={target} minDistance={view.minDistance} maxDistance={view.maxDistance} />
     </Canvas>
   )
 }

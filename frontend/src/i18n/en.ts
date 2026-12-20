@@ -83,6 +83,8 @@ export const en: Record<MessageKey, string> = {
   'balls.usedYes': 'Used by a team',
   'balls.usedNo': 'Used by no team',
   'balls.wearers': 'Teams',
+  'balls.wearersOriginal': 'Teams using this ball ({count})',
+  'balls.noWearers': 'No team uses this ball.',
   'stadiums.title': 'Stadiums',
   'stadiums.subtitle': 'Every stadium of the game database. A stadium can go alone in the package, without a team.',
   'stadiums.search': 'Search stadium or ID…',

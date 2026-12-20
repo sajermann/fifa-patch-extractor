@@ -74,13 +74,9 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
                   <EquipmentImage kind={kind} code={e.id} size={128} className={`${THUMB[kind]} object-contain`} />
                 </TableCell>
                 <TableCell data-grow>
-                  {kind !== 'balls' ? (
-                    <Link to={`/${kind}/${e.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
-                      {name}
-                    </Link>
-                  ) : (
-                    <span className={e.name ? 'font-medium' : 'font-medium text-muted-foreground'}>{name}</span>
-                  )}
+                  <Link to={`/${kind}/${e.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+                    {name}
+                  </Link>
                 </TableCell>
                 <TableCell className="text-center tabular-nums">{e.wearers || '—'}</TableCell>
                 <TableCell className="text-center tabular-nums">{e.id}</TableCell>

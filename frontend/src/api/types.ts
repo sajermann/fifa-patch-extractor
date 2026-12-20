@@ -428,7 +428,6 @@ export interface Options {
 
 /** The boots, goalkeeper gloves and balls lists (their basket keys and URLs too). */
 export type EquipmentKind = 'boots' | 'gloves' | 'balls'
-export type PlayerEquipmentKind = Exclude<EquipmentKind, 'balls'>
 
 /** A boot, glove or ball of the game (`id` = its code in the players' / teams' rows). */
 export interface EquipmentRow extends BasketNode {
@@ -444,11 +443,10 @@ export interface EquipmentRow extends BasketNode {
   basket_via: BasketVia | null
 }
 
-export interface EquipmentDetail extends EquipmentRow {
+export type EquipmentDetail = EquipmentRow & {
   mesh: string
   textures: string[]
-  players: Ref[]
-}
+} & ({ players: Ref[] } | { teams: Ref[] })
 
 export interface BasketForm {
   patch_name: string

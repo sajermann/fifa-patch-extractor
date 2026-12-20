@@ -81,6 +81,8 @@ export const ptBR = {
   'balls.usedYes': 'Usadas por algum time',
   'balls.usedNo': 'Sem nenhum time',
   'balls.wearers': 'Times',
+  'balls.wearersOriginal': 'Times que usam esta bola ({count})',
+  'balls.noWearers': 'Nenhum time usa esta bola.',
   'stadiums.title': 'Estádios',
   'stadiums.subtitle': 'Todos os estádios do banco do jogo. Um estádio pode ir sozinho no pacote, sem time.',
   'stadiums.search': 'Buscar estádio ou ID…',

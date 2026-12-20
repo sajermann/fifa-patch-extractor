@@ -3,7 +3,7 @@ import { Info } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '@/api/client'
-import type { PlayerEquipmentKind } from '@/api/types'
+import type { EquipmentKind } from '@/api/types'
 import { BasketButton, Facts, Section } from '@/components/common/detail'
 import { EquipmentImage } from '@/components/common/pictures'
 import { LoadingBlock } from '@/components/layout/LoadingBlock'
@@ -13,8 +13,8 @@ import { useBasketOp, useToken } from '@/state/queries'
 
 const EquipmentPreview = lazy(() => import('@/components/common/EquipmentPreview'))
 
-/** A game boot or glove, laid out like the Studios' editor with the source data and files. */
-export function EquipmentDetailPage({ kind }: { kind: PlayerEquipmentKind }) {
+/** A game boot, glove or ball, laid out like the Studios' editor with the source data and files. */
+export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
   const { t } = useI18n()
   const id = Number(useParams().id)
   const token = useToken()
@@ -38,9 +38,11 @@ export function EquipmentDetailPage({ kind }: { kind: PlayerEquipmentKind }) {
   }
 
   const zoomLabel = t('equipment.zoom', { name })
+  const teams = 'teams' in data
+  const users = teams ? data.teams : data.players
   const note = kind === 'gloves'
     ? t('gloves.onlyGoalkeepersRule')
-    : data.listed ? t('boots.listedNote') : null
+    : kind === 'boots' && data.listed ? t('boots.listedNote') : null
   return (
     <div className="flex flex-col gap-4 xl:h-full">
       {back}
@@ -81,12 +83,12 @@ export function EquipmentDetailPage({ kind }: { kind: PlayerEquipmentKind }) {
           </Section>
 
           <Section scroll className="xl:min-h-48 xl:flex-1" title={t(`${kind}.wearers`)} description={t(`${kind}.wearersOriginal`, { count: data.wearers })}>
-            {data.players.length ? (
+            {users.length ? (
               <ul className="grid gap-1 text-sm sm:grid-cols-2 xl:grid-cols-3">
-                {data.players.map((player) => (
-                  <li key={player.id} className="truncate">
-                    <Link to={`/players/${player.id}?tab=accessories`} className="underline-offset-4 hover:underline focus-visible:underline">
-                      {player.name}
+                {users.map((user) => (
+                  <li key={user.id} className="truncate">
+                    <Link to={teams ? `/teams/${user.id}?tab=other` : `/players/${user.id}?tab=accessories`} className="underline-offset-4 hover:underline focus-visible:underline">
+                      {user.name}
                     </Link>
                   </li>
                 ))}

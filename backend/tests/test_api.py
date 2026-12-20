@@ -389,6 +389,13 @@ def test_equipment(client):
     assert len(glove_detail['players']) == glove['wearers']
     assert {fakegame.KEEPER, fakegame.BACKUP_KEEPER} <= {p['id'] for p in glove_detail['players']}
     assert client.get('/api/equipment/gloves/0').status_code == 404
+    ball_url = f'/api/equipment/balls/{fakegame.GAME_BALL}'
+    ball_detail = client.get(ball_url).json()
+    assert ball_detail['mesh'] == f'ball_{fakegame.GAME_BALL}.rx3'
+    assert ball_detail['textures'] == [f'ball_{fakegame.GAME_BALL}_textures.rx3']
+    assert ball_detail['wearers'] == 1
+    assert ball_detail['teams'] == [{'id': fakegame.TEAM, 'name': client.get(f'/api/teams/{fakegame.TEAM}').json()['name']}]
+    assert client.get('/api/equipment/balls/0').status_code == 404
     assert client.get('/api/equipment/hats').status_code == 404
     assert client.get('/api/status').json()['source']['counts']['balls'] == 1
     # the fake game's meshes are not real meshes: no picture (the screen shows its placeholder)
@@ -403,6 +410,7 @@ def test_equipment(client):
     assert client.get(glove_url).json()['in_basket']
     assert op('remove_equipment', kind='gloves', id=fakegame.GAME_GLOVE).json()['gloves'] == 0
     assert op('add_equipment', kind='balls', id=fakegame.GAME_BALL).json()['balls'] == 1
+    assert client.get(ball_url).json()['in_basket']
     assert op('add_equipment', kind='hats', id=1).status_code == 400
     assert client.get('/api/equipment/balls', params={'in_basket': 'yes'}).json()['total'] == 1
     assert client.get('/api/basket').json()['balls'] == [{'id': fakegame.GAME_BALL, 'found': True, 'name': 'L01'}]
