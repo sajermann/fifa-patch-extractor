@@ -701,6 +701,8 @@ function Stadiums({ data }: { data: TeamDetail }) {
 
 function OtherTab({ data }: { data: TeamDetail }) {
   const { t } = useI18n()
+  const ball = data.ball
+  const ballName = ball && (ball.name ?? t('equipment.unnamed', { code: ball.code }))
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <Section
@@ -715,14 +717,18 @@ function OtherTab({ data }: { data: TeamDetail }) {
         description={t('teamBall.description')}
         action={<PartToggle nodeKey={`ball:${data.id}`} state={data.basket_parts.ball} label={t('part.inPackage')} />}
       >
-        {data.ball ? (
+        {ball ? (
           <div className="flex items-center gap-3 rounded-lg border p-3">
-            <EquipmentImage kind="balls" code={data.ball.code} size={128} className="size-12 object-contain" />
+            <EquipmentImage kind="balls" code={ball.code} size={128} className="size-12 object-contain" />
             <div className="min-w-0">
-              <Link to={`/balls?q=${data.ball.code}`} className="block truncate font-medium underline-offset-2 hover:underline">
-                {data.ball.name ?? t('equipment.unnamed', { code: data.ball.code })}
-              </Link>
-              <span className="text-xs text-muted-foreground">{t('equipment.codeLabel', { code: data.ball.code })}</span>
+              {ball.found === false ? (
+                <span className="block truncate font-medium">{ballName}</span>
+              ) : (
+                <Link to={`/balls/${ball.code}`} state={{ origin: data.name }} className="block truncate font-medium underline-offset-2 hover:underline">
+                  {ballName}
+                </Link>
+              )}
+              <span className="text-xs text-muted-foreground">{t('equipment.codeLabel', { code: ball.code })}</span>
             </div>
           </div>
         ) : (

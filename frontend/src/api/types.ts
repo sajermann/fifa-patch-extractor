@@ -311,6 +311,13 @@ export interface Ref {
   name: string
 }
 
+interface EquipmentRef {
+  code: number
+  name: string | null
+  /** False when the source assigns a code without the corresponding equipment files. */
+  found?: boolean
+}
+
 export interface Formation {
   id: number | null
   name: string | null
@@ -351,7 +358,7 @@ export interface TeamDetail extends TeamRow {
   chants: TeamChant[]
   chant_preview: boolean
   /** the team's ball (teams.balltype), null = none */
-  ball: { code: number; name: string | null } | null
+  ball: EquipmentRef | null
   /** the team's parts in the basket: full = they go, none = left out, null = the team has none */
   basket_parts: Record<'stadium' | 'ball' | 'adboards', TreeState | null>
 }
@@ -392,8 +399,8 @@ export interface PlayerDetail extends PlayerRow {
   career: { contract_until: number | null; joined: string | null; retiring: number | null }
   photo_where: string | null
   /** the boot and goalkeeper glove he wears (null = none; missing in older backends) */
-  boot?: { code: number; name: string | null } | null
-  glove?: { code: number; name: string | null } | null
+  boot?: EquipmentRef | null
+  glove?: EquipmentRef | null
   /** his parts in the basket (the selection tree's nodes): full | none, or null = he has none */
   basket_parts?: { boot: TreeState | null; glove: TreeState | null }
   raw: Raw

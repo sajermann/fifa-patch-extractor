@@ -290,6 +290,7 @@ function Gear({ data, kind }: { data: PlayerDetail; kind: 'boot' | 'glove' }) {
   const { t } = useI18n()
   const tx = (key: string) => t(`${kind === 'boot' ? 'playerBoots' : 'playerGloves'}.${key}` as MessageKey)
   const item = data[kind] ?? null
+  const name = item && (item.name ?? t('equipment.unnamed', { code: item.code }))
   const list = kind === 'boot' ? 'boots' : 'gloves'
   const state = data.basket_parts?.[kind] ?? null
   const notKeeper = kind === 'glove' && !!item && data.positions[0]?.code !== GOALKEEPER
@@ -309,12 +310,12 @@ function Gear({ data, kind }: { data: PlayerDetail; kind: 'boot' | 'glove' }) {
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">
-              {item ? (
-                <Link to={`/${list}?q=${item.code}`} className="underline-offset-2 hover:underline">
-                  {item.name ?? t('equipment.unnamed', { code: item.code })}
+              {item && item.found !== false ? (
+                <Link to={`/${list}/${item.code}`} state={{ origin: data.name }} className="underline-offset-2 hover:underline">
+                  {name}
                 </Link>
               ) : (
-                tx('none')
+                name ?? tx('none')
               )}
             </p>
             <p className="truncate text-xs text-muted-foreground">{item ? t('equipment.codeLabel', { code: item.code }) : tx('noneHint')}</p>

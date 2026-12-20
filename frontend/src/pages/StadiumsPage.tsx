@@ -15,7 +15,8 @@ const FILTERS = ['q', 'country', 'home', 'in_basket'] as const
 
 export function StadiumsPage() {
   const { t } = useI18n()
-  usePageLabel(t('nav.stadiums'))
+  const origin = t('nav.stadiums')
+  usePageLabel(origin)
   const list = useListState(FILTERS)
   const { data, isFetching } = useList('stadiums', list.request, api.stadiums)
   const options = useOptions().data
@@ -55,7 +56,7 @@ export function StadiumsPage() {
             </TableHead>
             <TableHead className="w-28" />
             <SortHead field="name" label={t('col.name')} state={sortState} />
-            <SortHead field="country" label={t('col.country')} state={sortState} />
+            <SortHead field="country" label={t('col.country')} state={sortState} className="text-right" />
             <TableHead>{t('col.homeTeam')}</TableHead>
             <SortHead field="capacity" label={t('col.capacity')} state={sortState} className="text-center" />
             <SortHead field="team_count" label={t('col.teams')} state={sortState} className="text-center" />
@@ -91,8 +92,20 @@ export function StadiumsPage() {
                 {s.language_name && s.language_name !== s.name && <div className="text-xs text-muted-foreground">{s.language_name}</div>}
                 <ViaNote via={s.basket_via} />
               </TableCell>
-              <TableCell>{s.country ?? '—'}</TableCell>
-              <TableCell>{s.home_team ?? '—'}</TableCell>
+              <TableCell className="text-right">
+                {s.country_id !== null && s.country ? (
+                  <Link to={`/nations/${s.country_id}`} state={{ origin }} className="underline-offset-4 hover:underline focus-visible:underline">
+                    {s.country}
+                  </Link>
+                ) : (s.country ?? '—')}
+              </TableCell>
+              <TableCell>
+                {s.home_team_id !== null && s.home_team ? (
+                  <Link to={`/teams/${s.home_team_id}`} state={{ origin }} className="underline-offset-4 hover:underline focus-visible:underline">
+                    {s.home_team}
+                  </Link>
+                ) : (s.home_team ?? '—')}
+              </TableCell>
               <TableCell className="text-center tabular-nums">{s.capacity?.toLocaleString() ?? '—'}</TableCell>
               <TableCell className="text-center tabular-nums">{s.team_count}</TableCell>
               <TableCell className="text-muted-foreground tabular-nums">{s.id}</TableCell>

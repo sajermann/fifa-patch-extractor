@@ -56,9 +56,11 @@ function usePrevious() {
 export function BackButton({ fallback }: { fallback: { to: string; label: string } }) {
   const navigate = useNavigate()
   const previous = usePrevious()
+  // A pushed link can keep its origin's label in history state across a reload.
+  const origin = (useLocation().state as { origin?: string } | null)?.origin
   return (
-    <Button variant="ghost" size="sm" className="self-start" onClick={() => (previous ? navigate(-1) : navigate(fallback.to))}>
-      <ArrowLeft /> {previous?.label ?? fallback.label}
+    <Button variant="ghost" size="sm" className="self-start" onClick={() => (previous || origin ? navigate(-1) : navigate(fallback.to))}>
+      <ArrowLeft /> {previous?.label ?? origin ?? fallback.label}
     </Button>
   )
 }

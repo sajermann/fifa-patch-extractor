@@ -446,6 +446,14 @@ def _country_ref(idx, nid) -> dict | None:
     return _with_basket('nations', [idx.nations[nid]])[0] if nid in idx.nations else None
 
 
+def _equipment_ref(idx, kind: str, code: int | None) -> dict | None:
+    """A database assignment can point to a code missing from the equipment catalogue."""
+    if code is None:
+        return None
+    item = idx.equipment[kind].get(code)
+    return {'code': code, 'name': item['name'] if item else None, 'found': item is not None}
+
+
 @app.get('/api/adboards/{name}')
 def adboard_detail(name: str):
     _, idx = ready()
@@ -600,8 +608,7 @@ def team_detail(tid: int):
         'stadium_custom_name': src.stadium_custom_names.get(tid),
         # the Others tab
         'adboards': [views.asset_name(b) for b in src.team_adboards(tid)],
-        'ball': ({'code': ball, 'name': (idx.equipment['balls'].get(ball) or {}).get('name')}
-                 if (ball := t.ball_code(tid)) else None),
+        'ball': _equipment_ref(idx, 'balls', t.ball_code(tid)),
         'chants': [{'id': chant.id, 'name': chant.name, 'sample_id': chant.sample_id,
                     'groups': list(dict.fromkeys(use.group for use in chant.uses)),
                     'state': t.state(f'chant:{tid}:{chant.id}')}
@@ -646,8 +653,8 @@ def player_detail(pid: int):
         **base,
         # the Accessories tab: the boot and goalkeeper glove he wears, each with whether it goes in the package (the
         # player's parts in the selection tree: full | none, or None = he has none)
-        'boot': ({'code': c, 'name': (idx.equipment['boots'].get(c) or {}).get('name')} if (c := gear['boot']) else None),
-        'glove': ({'code': c, 'name': (idx.equipment['gloves'].get(c) or {}).get('name')} if (c := gear['glove']) else None),
+        'boot': _equipment_ref(idx, 'boots', gear['boot']),
+        'glove': _equipment_ref(idx, 'gloves', gear['glove']),
         'basket_parts': {k: t.state(base['basket_key'].replace('player:', f'{k}:', 1)) if gear[k] else None
                          for k in tree.PLAYER_PARTS},
         'names': src.player_names(pid),
