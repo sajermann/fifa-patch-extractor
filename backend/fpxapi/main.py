@@ -303,6 +303,34 @@ def list_formations(q: str = '', kind: Optional[str] = None, used: Optional[str]
     return _ids_or_page('formations', rows, ids_only, sort, dir, page, size)
 
 
+@app.get('/api/fonts')
+def list_fonts(q: str = '', type: Optional[str] = None, used: Optional[str] = None, in_basket: Optional[str] = None,
+               sort: Optional[str] = None, dir: Optional[str] = None, page: int = 1,
+               size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
+    """The kit number and name fonts in one table, with separate basket keys for shared ids."""
+    _, idx = ready()
+    kinds = (views.FONT_TYPES[type],) if type in views.FONT_TYPES else views.FONT_TYPES.values()
+    want_used = _yes_no(used)
+    rows = []
+    for kind in kinds:
+        items = idx.equipment[kind]
+        teams = idx.font_teams[kind]
+        matching = [items[code] for code in idx.search(kind, list(items), q)
+                    if want_used is None or bool(teams.get(code)) == want_used]
+        rows.extend({**row, 'kind': kind, 'team_count': len(teams.get(row['id'], ()))}
+                    for row in _basket_filter(kind, matching, in_basket))
+    if ids_only:
+        return {'ids': [_row_key(row['kind'], row['id']) for row in rows]}
+    out = views.page(rows, 'fonts', sort, dir, page, size)
+    page_rows = out['items']
+    items = {row['basket_key']: row for kind in kinds
+             for row in _with_basket(kind, [r for r in page_rows if r['kind'] == kind])}
+    out['items'] = [items[_row_key(row['kind'], row['id'])] for row in page_rows]
+    for row in out['items']:
+        row['font_colors'] = idx.font_colors(row['id']) if row['kind'] == 'number_fonts' else None
+    return out
+
+
 @app.get('/api/equipment/{kind}')
 def list_equipment(kind: str, q: str = '', used: Optional[str] = None, in_basket: Optional[str] = None,
                    sort: Optional[str] = None, dir: Optional[str] = None, page: int = 1,
@@ -344,19 +372,20 @@ def equipment_detail(kind: str, code: int):
 
 def _look_detail(src, idx, kind: str, one: str, code: int, row: dict) -> dict:
     """A generic eyes, hair or beard or a kit font: its files and the players (fonts: teams) that use it."""
-    files = looks.code_files(one, code, looks.listing(src, one))
     if one in looks.PLAYER_KINDS:
+        files = looks.code_files(one, code, looks.listing(src, one))
         column = looks.COLUMN[one]
         users = [{'id': pid, 'name': idx.players[pid]['name']} for pid, raw in src.players.items()
                  if raw.get(column) == code and pid in idx.players]
         table = 'players'
     else:
-        users = [{'id': tid, 'name': idx.teams[tid]['name']} for tid in src.teams
-                 if tid in idx.teams and code in looks.team_fonts(src, tid)[one]]
+        files = idx.font_files[kind][code]
+        users = idx.font_teams[kind].get(code, [])
         table = 'teams'
-    users.sort(key=lambda user: (views.fold(user['name']), user['id']))
+    font_colors = idx.font_colors(code, include_missing=True) if one == 'numberfont' else None
     return {**_with_basket(kind, [row])[0], 'file_names': [path.rsplit('/', 1)[-1] for path in files],
-            'colors': looks.colors(files) if one == 'numberfont' else None, table: users}
+            'colors': [c['color'] for c in font_colors] if font_colors is not None else None,
+            'font_colors': font_colors, table: sorted(users, key=lambda user: (views.fold(user['name']), user['id']))}
 
 
 @app.get('/api/leagues')
@@ -872,7 +901,8 @@ def equipment_image(kind: str, code: int, size: Optional[int] = None):
         raise ApiError(404, 'not_found')
     width = _size(size) or 512
     if one in looks.KINDS:
-        return _png(('equipment', kind, code, width), lambda: _look_image(src, one, code))
+        return _png(('equipment', kind, code, width),
+                    lambda: _look_image(src, one, code, idx.font_files.get(kind, {}).get(code)))
 
     def make():
         mesh_path = equipment.mesh_path(one, code)
@@ -895,10 +925,11 @@ def equipment_image(kind: str, code: int, size: Optional[int] = None):
     return _png(('equipment', kind, code, width), make)
 
 
-def _look_image(src, one: str, code: int) -> bytes | None:
+def _look_image(src, one: str, code: int, files: list[str] | None = None) -> bytes | None:
     """A generic eyes, hair or beard (on the model head) or a kit font, drawn from its files (saved on disk: a head
     takes seconds)."""
-    files = looks.code_files(one, code, looks.listing(src, one))
+    if files is None:
+        files = looks.code_files(one, code, looks.listing(src, one))
     stamps = '|'.join(f'{p}:{src.files.stamp(p)}' for p in files)
 
     def draw():
@@ -908,6 +939,26 @@ def _look_image(src, one: str, code: int) -> bytes | None:
             log.warning('cannot draw %s %s', one, code, exc_info=True)
             return None
     return _drawn_on_disk(f'{one}|{code}|{stamps}', draw)
+
+
+@app.get('/api/equipment/{kind}/{code}/sample.png')
+def font_sample(kind: str, code: int, color: int = 0, text: str = ''):
+    """The ten digits of a number font in one color, or a text set in a name font."""
+    src, idx = ready()
+    files = idx.font_files.get(kind, {}).get(code)
+    if not files:
+        raise ApiError(404, 'not_found')
+    path = looks.number_color_files(files).get(color) if kind == 'number_fonts' else files[0]
+    sample = text.strip()[:40] or 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+    def make():
+        data = src.files.read(path) if path else None
+        if data is None:
+            return None
+        image = looks.digits_sample(data) if kind == 'number_fonts' else looks.name_sample(data, sample)
+        return images.png(image) if image is not None else None
+
+    return _png(('font-sample', kind, code, color, sample), make)
 
 
 EQUIPMENT_DRAWING = 1  # raise when the drawing changes: the pictures saved on disk are drawn again

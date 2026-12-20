@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/api/client'
 import { SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
-import type { EquipmentKind } from '@/api/types'
+import type { EquipmentKind, FontKind } from '@/api/types'
 import { BasketCheckVia } from '@/components/common/detail'
 import { EquipmentImage } from '@/components/common/pictures'
 import { useI18n, type MessageKey } from '@/i18n'
@@ -14,16 +14,16 @@ import { BasketFilter } from './LeaguesPage'
 
 const FILTERS = ['q', 'used', 'in_basket'] as const
 
-/** The size of each kind's picture in the list (a boot and a font are wide, the others round-ish). */
-const THUMB: Record<EquipmentKind, string> = {
+type ListKind = Exclude<EquipmentKind, FontKind>
+
+/** The size of each kind's picture in the list (a boot is wide, the others round-ish). */
+const THUMB: Record<ListKind, string> = {
   boots: 'h-7 w-14', gloves: 'size-8', balls: 'size-8', eyes: 'size-8 rounded-full', hair: 'size-9', beards: 'size-9',
-  number_fonts: 'h-7 w-14 rounded', name_fonts: 'h-7 w-14 rounded',
 }
 
-/** The boots, goalkeeper gloves, balls, generic eyes, hair and beards or kit fonts of the game (same list as the
- * adboards): each with its picture, name, code and who uses it. One can go alone in the package. `switcher`: what
- * goes beside the filters (the fonts' type). */
-export function EquipmentPage({ kind, switcher }: { kind: EquipmentKind; switcher?: React.ReactNode }) {
+/** The boots, goalkeeper gloves, balls, generic eyes, hair and beards of the game: each with its picture, name,
+ * code and who uses it. One can go alone in the package. */
+export function EquipmentPage({ kind }: { kind: ListKind }) {
   const { t } = useI18n()
   const k = (key: string, vars?: Record<string, string | number>) => t(`${kind}.${key}` as MessageKey, vars)
   usePageLabel(t(`nav.${equipmentNav(kind)}` as MessageKey))
@@ -39,7 +39,6 @@ export function EquipmentPage({ kind, switcher }: { kind: EquipmentKind; switche
         <p className="text-sm text-muted-foreground">{k('subtitle')}</p>
       </div>
       <FilterBar active={list.active} onClear={list.clear} loading={isFetching}>
-        {switcher}
         <SearchInput value={list.values.q} onChange={(v) => list.update({ q: v })} placeholder={k('search')} />
         <FilterSelect
           value={list.values.used}

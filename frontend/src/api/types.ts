@@ -476,12 +476,14 @@ export interface Options {
 
 /** The boots, goalkeeper gloves and balls lists (their basket keys and URLs too). */
 export type GearKind = 'boots' | 'gloves' | 'balls'
+export type FontKind = 'number_fonts' | 'name_fonts'
 /** The generic eyes, hair and beards and the kit fonts lists (their basket keys too). */
-export type LookKind = 'eyes' | 'hair' | 'beards' | 'number_fonts' | 'name_fonts'
+export type LookKind = 'eyes' | 'hair' | 'beards' | FontKind
 /** Every list of items picked on their own the same way: equipment and looks. */
 export type EquipmentKind = GearKind | LookKind
 export const LOOK_KINDS: LookKind[] = ['eyes', 'hair', 'beards', 'number_fonts', 'name_fonts']
 export const isLook = (kind: string): kind is LookKind => (LOOK_KINDS as string[]).includes(kind)
+export const isFont = (kind: EquipmentKind): kind is FontKind => kind === 'number_fonts' || kind === 'name_fonts'
 
 /** A boot, glove or ball of the game (`id` = its code in the players' / teams' rows). */
 export interface EquipmentRow extends BasketNode {
@@ -497,10 +499,22 @@ export interface EquipmentRow extends BasketNode {
   basket_via: BasketVia | null
 }
 
+export interface FontColor {
+  color: number
+  rgb: number[] | null
+  missing: number[]
+}
+
+export interface FontRow extends EquipmentRow {
+  kind: FontKind
+  team_count: number
+  font_colors: FontColor[] | null
+}
+
 export type EquipmentDetail = EquipmentRow & (
   | { mesh: string; textures: string[] }
   /** a generic eyes, hair or beard or a kit font: its files' names (number fonts: also their color codes) */
-  | { file_names: string[]; colors: number[] | null }
+  | { file_names: string[]; colors: number[] | null; font_colors: FontColor[] | null }
 ) & ({ players: Ref[] } | { teams: Ref[] })
 
 export interface BasketForm {

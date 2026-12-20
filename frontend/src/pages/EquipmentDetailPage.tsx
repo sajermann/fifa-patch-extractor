@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '@/api/client'
-import { isLook, type EquipmentKind, type GearKind } from '@/api/types'
+import { api, query } from '@/api/client'
+import { isFont, isLook, type EquipmentKind } from '@/api/types'
 import { BasketButton, Facts, Section } from '@/components/common/detail'
+import { FontPreview } from '@/components/common/FontPreview'
 import { EquipmentImage } from '@/components/common/pictures'
 import { LoadingBlock } from '@/components/layout/LoadingBlock'
 import { useI18n, type MessageKey } from '@/i18n'
@@ -13,9 +14,26 @@ import { equipmentNav, equipmentPath } from '@/lib/equipment'
 import { useBasketOp, useToken } from '@/state/queries'
 
 const EquipmentPreview = lazy(() => import('@/components/common/EquipmentPreview'))
+const KitPreview = lazy(() => import('@/components/common/KitPreview'))
+const NO_KIT = { jersey: null, shorts: null, jerseyPrint: null, shortsPrint: null, collar: 0, goalkeeper: false }
+const BEARD_COLOR = 1
 
-/** A game boot, glove, ball, generic eyes, hair or beard or kit font, laid out like the Studios' editor with the source
- * data and files (the looks have no 3D preview: their picture only, as the FIFA 14 Studio's). */
+function EyeTexturePreview({ code, token }: { code: number; token: string }) {
+  const { t } = useI18n()
+  const [failed, setFailed] = useState<string>()
+  const src = `/api/preview/texture/eyes/${code}.png${query({ v: token })}`
+  return (
+    <div className="flex size-full items-center justify-center p-4">
+      {failed === src ? (
+        <p className="text-center text-sm text-muted-foreground">{t('eyes.previewFailed')}</p>
+      ) : (
+        <img src={src} alt={t('eyes.previewLabel')} className="aspect-square max-h-full max-w-full rounded-md object-contain [image-rendering:pixelated]" onError={() => setFailed(src)} />
+      )}
+    </div>
+  )
+}
+
+/** The Studio's equipment detail and previews, using the Extractor's source files. */
 export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
   const { t } = useI18n()
   const id = Number(useParams().id)
@@ -27,6 +45,7 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
   })
   const op = useBasketOp()
   const look = isLook(kind)
+  const font = isFont(kind)
   const name = data?.name ?? t(`${kind}.itemName` as MessageKey, { code: id })
   usePageLabel(data ? name : undefined)
   const back = <BackButton fallback={{ to: equipmentPath(kind), label: t(`nav.${equipmentNav(kind)}` as MessageKey) }} />
@@ -61,7 +80,7 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
       {back}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-center gap-3">
-          <EquipmentImage kind={kind} code={id} size={128} alt={name} zoomLabel={zoomLabel} className="h-10 w-20 rounded bg-muted" />
+          <EquipmentImage kind={kind} code={id} size={128} alt={name} zoomLabel={zoomLabel} className={look ? 'h-10 w-20 rounded' : 'h-10 w-20 rounded bg-muted'} />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="min-w-0 text-2xl font-semibold break-words">{name}</h1>
             <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{t('col.id')} {id}</span>
@@ -90,7 +109,7 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
             <Facts items={fileFacts} />
           </Section>
 
-          <Section scroll className="xl:min-h-48 xl:flex-1" title={t(`${kind}.wearers`)} description={t(`${kind}.wearersOriginal`, { count: data.wearers })}>
+          <Section scroll className="xl:min-h-48 xl:flex-1" title={t(`${kind}.wearers`)} description={t(`${kind}.wearersOriginal`, { count: font ? users.length : data.wearers })}>
             {users.length ? (
               <ul className="grid gap-1 text-sm sm:grid-cols-2 xl:grid-cols-3">
                 {users.map((user) => (
@@ -113,16 +132,26 @@ export function EquipmentDetailPage({ kind }: { kind: EquipmentKind }) {
               <EquipmentImage kind={kind} code={id} alt={name} zoomLabel={zoomLabel} className="h-40 max-w-full" />
             </div>
           </Section>
-          {!look && <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card xl:min-h-64 xl:flex-1">
+          <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card xl:min-h-64 xl:flex-1">
             <div className="aspect-[4/3] max-h-[50vh] w-full bg-gradient-to-b from-muted to-background xl:aspect-auto xl:max-h-none xl:min-h-0 xl:flex-1">
               <Suspense fallback={<LoadingBlock />}>
-                <EquipmentPreview key={`${kind}/${token}/${id}`} kind={kind as GearKind} code={id} token={token} />
+                {kind === 'eyes' ? <EyeTexturePreview code={id} token={token} />
+                  : kind === 'hair' || kind === 'beards' ? (
+                    <KitPreview
+                      key={`${kind}/${token}/${id}`}
+                      kit={NO_KIT}
+                      modelLook={kind === 'hair' ? { hair: id } : { face: `0_0_${BEARD_COLOR}_${id}_0_4` }}
+                      initialView="face"
+                    />
+                  ) : font ? (
+                    <FontPreview key={`${kind}/${token}/${id}`} kind={kind} code={id} token={token} colors={'font_colors' in data ? data.font_colors ?? [] : []} />
+                  ) : <EquipmentPreview key={`${kind}/${token}/${id}`} kind={kind} code={id} token={token} />}
               </Suspense>
             </div>
-            <p className="px-4 py-2 text-center text-xs text-muted-foreground" title={t('equipment.previewControls')}>
-              {t('equipment.previewLabel')}
+            <p className="px-4 py-2 text-center text-xs text-muted-foreground" title={font || kind === 'eyes' ? undefined : t('equipment.previewControls')}>
+              {t(look ? `${kind}.previewLabel` : 'equipment.previewLabel')}
             </p>
-          </div>}
+          </div>
         </div>
       </div>
     </div>

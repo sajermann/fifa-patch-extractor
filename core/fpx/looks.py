@@ -145,9 +145,9 @@ def items(src, kind: str) -> dict[int, dict]:
             for c, files in by_code.items()}
 
 
-def colors(files: list[str]) -> list[int]:
-    """The color codes a number font has files of."""
-    return sorted(int(m.group(1)) for p in files if (m := re.search(r'_(\d+)\.rx3$', p)))
+def number_color_files(files: list[str]) -> dict[int, str]:
+    """The RX3 file for each color code of a number font."""
+    return {int(m.group(1)): p for p in files if (m := re.search(r'_(\d+)\.rx3$', p))}
 
 
 # ---------------------------------------------------------------- pictures
@@ -290,6 +290,30 @@ def _behind(color) -> tuple[int, int, int, int]:
     return LIGHT_BG if color is not None and _luma(color) < 110 else DARK
 
 
+def digits_sample(data: bytes, size: int = 96) -> Image.Image | None:
+    """The ten digits in their game's order, with an empty place for missing digits."""
+    glyphs = kitfonts.digits(data)
+    if not glyphs:
+        return None
+    img = Image.new('RGBA', (size * 10, size + 16), _behind(kitfonts.ink_color(data)))
+    for i, glyph in enumerate(glyphs):
+        if glyph is not None:
+            img.alpha_composite(glyph.resize((size, size), Image.LANCZOS), (i * size, 8))
+    return img
+
+
+def name_sample(data: bytes, text: str, size: int = 72) -> Image.Image | None:
+    """A text in the game's name font, white on dark."""
+    try:
+        font = ImageFont.truetype(io.BytesIO(data), size)
+        left, top, right, bottom = font.getbbox(text)
+        sample = Image.new('RGBA', (max(1, right - left) + 32, max(1, bottom - top) + 32), DARK)
+        ImageDraw.Draw(sample).text((16 - left, 16 - top), text, font=font, fill=(255, 255, 255, 255))
+        return sample
+    except Exception:  # noqa: BLE001 - any broken font file
+        return None
+
+
 def font_picture(kind: str, data: bytes, width: int = 256) -> Image.Image | None:
     """A number font: 1 and 0 of the file; a name font: the first letters."""
     if kind == 'numberfont':
@@ -302,12 +326,8 @@ def font_picture(kind: str, data: bytes, width: int = 256) -> Image.Image | None
             if glyphs[digit] is not None:
                 img.alpha_composite(glyphs[digit].resize((half, half), Image.LANCZOS), (i * half, 0))
         return img
-    try:
-        font = ImageFont.truetype(io.BytesIO(data), width)
-        left, top, right, bottom = font.getbbox('ABC')
-        sample = Image.new('RGBA', (max(1, right - left) + 32, max(1, bottom - top) + 32), DARK)
-        ImageDraw.Draw(sample).text((16 - left, 16 - top), 'ABC', font=font, fill=(255, 255, 255, 255))
-    except Exception:  # noqa: BLE001 - any broken font file
+    sample = name_sample(data, 'ABC', width)
+    if sample is None:
         return None
     img = Image.new('RGBA', (width, width // 2), DARK)
     sample.thumbnail(img.size, Image.LANCZOS)

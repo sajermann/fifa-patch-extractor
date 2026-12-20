@@ -575,10 +575,22 @@ def test_kit_fonts_list_detail_picture_and_basket(client):
     assert client.get('/api/equipment/name_fonts/2').json()['file_names'] == ['font_2.ttf']
     picture = client.get('/api/image/equipment/number_fonts/1')
     assert picture.status_code == 200 and picture.content[:4] == b'\x89PNG'
+    sample = client.get('/api/equipment/number_fonts/1/sample.png', params={'color': 2})
+    assert sample.status_code == 200 and sample.content[:4] == b'\x89PNG'
+    assert client.get('/api/equipment/number_fonts/1/sample.png', params={'color': 99}).status_code == 404
+    assert client.get('/api/equipment/name_fonts/2/sample.png', params={'text': 'ABC'}).status_code == 404
+
+    combined = client.get('/api/fonts', params={'sort': 'kind', 'dir': 'desc'}).json()['items']
+    assert [(font['kind'], font['id']) for font in combined] == [('number_fonts', 1), ('name_fonts', 2)]
+    assert combined[0]['team_count'] == len(detail['teams'])
+    assert [color['color'] for color in combined[0]['font_colors']] == [1, 2]
+    assert combined[1]['font_colors'] is None
+    assert client.get('/api/fonts', params={'type': 'name', 'ids_only': True}).json()['ids'] == ['gear:name_fonts:2']
     assert client.get('/api/equipment/eyes/1').status_code == 404  # the fake game has no generic eyes
     # picked on its own: in the basket's counts and in the tree's group
     counts = client.post('/api/basket', json={'op': 'add_equipment', 'args': {'kind': 'name_fonts', 'id': 2}}).json()
     assert counts['name_fonts'] == 1
+    assert client.get('/api/fonts', params={'in_basket': 'yes', 'ids_only': True}).json()['ids'] == ['gear:name_fonts:2']
     group = client.get('/api/tree', params={'key': 'group:name_fonts'}).json()
     assert [c['key'] for c in group['children']] == ['gear:name_fonts:2']
     client.post('/api/basket', json={'op': 'remove_equipment', 'args': {'kind': 'name_fonts', 'id': 2}})

@@ -386,12 +386,12 @@ function Scene({ kit, look, goal, initialView }: { kit: PreviewKit; look: Previe
 
 /** `viewRequest`: a view the page asks for (a face option touched shows the face; seq makes the same view count
  * again), like the Street Studio's preview. */
-export default function KitPreview({ kit, look, initialView = 'body', viewRequest }: { kit: PreviewKit; look?: PreviewLook; initialView?: View; viewRequest?: { view: View; seq: number } }) {
+export default function KitPreview({ kit, look, modelLook, initialView = 'body', viewRequest }: { kit: PreviewKit; look?: PreviewLook; modelLook?: Partial<PreviewLook>; initialView?: View; viewRequest?: { view: View; seq: number } }) {
   const { t } = useI18n()
   const [view, setView] = useState<View>(initialView)
   const [goal, setGoal] = useState<CameraGoal | null>(null)
   const loading = useLoading()
-  const shownLook = look ?? MODEL_LOOK
+  const shownLook = look ?? { ...MODEL_LOOK, ...modelLook }
   const choose = (v: View) => {
     setView(v)
     setGoal(presetGoal(v, shownLook.scale))

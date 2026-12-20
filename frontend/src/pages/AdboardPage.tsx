@@ -21,7 +21,7 @@ function BoardUsage({ board }: { board: AdboardDetail }) {
           <ul className="space-y-1 text-sm">
             {board.competitions.map(({ id, name }) => (
               <li key={id}>
-                {name ? <Link to={`/leagues/${id}`} className={LINK}>{name}</Link> : t('adboards.competitionId', { id })}
+                {name ? <Link to={`/leagues/${id}?tab=adboards`} className={LINK}>{name}</Link> : t('adboards.competitionId', { id })}
               </li>
             ))}
             {board.default && <li>{t('adboards.defaultUsage')}</li>}
@@ -38,7 +38,7 @@ function BoardUsage({ board }: { board: AdboardDetail }) {
     <Section scroll className="flex-1" title={t('adboards.usedBy')} description={t('adboards.patchUsage')}>
       <Facts items={[
         [t('col.team'), scope(board.team_id, board.team, `/teams/${board.team_id}?tab=other`)],
-        [t('adboards.tournamentLabel'), scope(board.tournament, board.league, `/leagues/${board.tournament}`)],
+        [t('col.league'), scope(board.tournament, board.league, `/leagues/${board.tournament}?tab=adboards`)],
         [t('adboards.stadiumLabel'), scope(board.stadium, board.stadium_name, `/stadiums/${board.stadium}`)],
         [t('adboards.variantLabel'), board.variant],
       ]} />

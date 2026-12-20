@@ -3,7 +3,7 @@ sorting and pagination of the lists (always here, never in the browser) and the 
 import math
 import unicodedata
 
-from fpx import equipment, fifa14, looks, stadium3d
+from fpx import equipment, fifa14, kitfonts, looks, stadium3d
 
 PAGE_SIZES = (25, 50, 100)
 DEFAULT_PAGE_SIZE = 50
@@ -54,8 +54,23 @@ class Index:
         # boots, gloves, balls, generic eyes, hair and beards, kit fonts: {list: {code: row}}
         self.equipment = {EQUIPMENT_LISTS[k]: {c: self._equipment_row(i) for c, i in equipment.items(src, k).items()}
                           for k in equipment.KINDS}
-        self.equipment.update({EQUIPMENT_LISTS[k]: {c: self._equipment_row(i) for c, i in looks.items(src, k).items()}
-                               for k in looks.KINDS})
+        self.font_files: dict[str, dict[int, list[str]]] = {}
+        for kind in looks.KINDS:
+            key = EQUIPMENT_LISTS[kind]
+            items = looks.items(src, kind)
+            self.equipment[key] = {code: self._equipment_row(item) for code, item in items.items()}
+            if kind in looks.FONT_KINDS:
+                self.font_files[key] = {code: item['files'] for code, item in items.items()}
+        self.font_teams: dict[str, dict[int, list[dict]]] = {kind: {} for kind in FONT_TYPES.values()}
+        for team in sorted(self.teams.values(), key=lambda team: (fold(team['name']), team['id'])):
+            for kind, codes in looks.team_fonts(src, team['id']).items():
+                for code in codes:
+                    self.font_teams[EQUIPMENT_LISTS[kind]].setdefault(code, []).append(
+                        {'id': team['id'], 'name': team['name']})
+        for code, files in self.font_files['name_fonts'].items():
+            if data := src.files.read(files[0]):
+                self.equipment['name_fonts'][code]['name'] = kitfonts.family_name(data)
+        self._number_inks: dict[str, list[int] | None] = {}
         self._search = {
             'nations': {i: fold(' '.join([str(i), *self.src.nation_all_names(i).values()])) for i in self.nations},
             'leagues': {i: fold(' '.join([str(i), *self.src.league_all_names(i).values()])) for i in self.leagues},
@@ -232,6 +247,18 @@ class Index:
         return {'id': item['code'], 'name': item['name'], 'wearers': item['wearers'], 'listed': item.get('listed'),
                 'files': len(item['files'])}
 
+    def font_colors(self, code: int, include_missing: bool = False) -> list[dict]:
+        """The real ink of each RX3 color, with missing digits on the detail page."""
+        files = looks.number_color_files(self.font_files['number_fonts'][code])
+        colors = []
+        for color, path in sorted(files.items()):
+            data = self.src.files.read(path) if include_missing or path not in self._number_inks else None
+            if path not in self._number_inks:
+                self._number_inks[path] = kitfonts.ink_color(data) if data else None
+            colors.append({'color': color, 'rgb': self._number_inks[path],
+                           'missing': kitfonts.missing_digits(data) if include_missing and data else []})
+        return colors
+
     # ---- lists --------------------------------------------------------------------------------------------------
 
     def search(self, kind: str, ids, q: str):
@@ -246,9 +273,11 @@ class Index:
 EQUIPMENT_LISTS = {'boot': 'boots', 'glove': 'gloves', 'ball': 'balls', 'eyes': 'eyes', 'hair': 'hair',
                    'beard': 'beards', 'numberfont': 'number_fonts', 'namefont': 'name_fonts'}
 EQUIPMENT_KIND = {v: k for k, v in EQUIPMENT_LISTS.items()}
+FONT_TYPES = {'number': 'number_fonts', 'name': 'name_fonts'}
 
 SORTS = {
     **{kind: {'name', 'id', 'wearers'} for kind in EQUIPMENT_KIND},
+    'fonts': {'name', 'kind', 'team_count', 'id'},
     'adboards': {'id', 'kind', 'team', 'league', 'tournament'},
     'stadiums': {'name', 'id', 'capacity', 'country', 'team_count'},
     'formations': {'name', 'id', 'team', 'team_count'},
@@ -259,6 +288,7 @@ SORTS = {
                 'height'},
 }
 DEFAULT_SORT = {**{kind: ('id', 'asc') for kind in EQUIPMENT_KIND},
+                'fonts': ('id', 'asc'),
                 'adboards': ('id', 'asc'), 'formations': ('id', 'asc'), 'stadiums': ('name', 'asc'), 'nations': ('name', 'asc'), 'leagues': ('name', 'asc'), 'teams': ('name', 'asc'), 'players': ('overall', 'desc')}
 
 
@@ -267,9 +297,9 @@ def page(rows: list[dict], kind: str, sort: str | None, direction: str | None, p
     key, default_dir = DEFAULT_SORT[kind]
     if sort in SORTS[kind]:
         key = sort
-        default_dir = 'asc' if key in ('name', 'country', 'league', 'nationality', 'team', 'position_code',
+        default_dir = 'asc' if key in ('name', 'kind', 'country', 'league', 'nationality', 'team', 'position_code',
                                        'birthdate') or kind == 'adboards' or \
-            (kind in EQUIPMENT_KIND and key != 'wearers') else 'desc'
+            (kind in EQUIPMENT_KIND and key != 'wearers') or (kind == 'fonts' and key == 'id') else 'desc'
     desc = (direction or default_dir) == 'desc'
     present = [r for r in rows if r.get(key) is not None]
     missing = [r for r in rows if r.get(key) is None]

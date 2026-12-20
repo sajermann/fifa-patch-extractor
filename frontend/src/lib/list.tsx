@@ -39,7 +39,7 @@ export function useListState<K extends string>(filters: readonly K[]) {
   const clear = () =>
     setParams(
       (p) => {
-        // keeps the sorting and the page's own parameters (the fonts' type), not the filters
+        // keeps the sorting and the page's own parameters, not the filters
         const next = new URLSearchParams()
         for (const [k, v] of p) if (k !== 'page' && !(filters as readonly string[]).includes(k) && v) next.set(k, v)
         return next
