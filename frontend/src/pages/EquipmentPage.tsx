@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/api/client'
 import { SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
@@ -19,6 +20,7 @@ const THUMB: Record<EquipmentKind, string> = { boots: 'h-7 w-14', gloves: 'size-
  * and who uses it. One can go alone in the package. */
 export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
   const { t } = useI18n()
+  const boots = kind === 'boots'
   const k = (key: string, vars?: Record<string, string | number>) => t(`${kind}.${key}` as MessageKey, vars)
   usePageLabel(t(`nav.${kind}` as MessageKey))
   const list = useListState(FILTERS)
@@ -53,8 +55,9 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
             </TableHead>
             <TableHead className="w-16" />
             <SortHead field="name" label={t('equipment.name')} state={sortState} />
-            <SortHead field="id" label={t('equipment.code')} state={sortState} className="text-center" />
+            {!boots && <SortHead field="id" label={t('equipment.code')} state={sortState} className="text-center" />}
             <SortHead field="wearers" label={k('wearers')} state={sortState} className="text-center" />
+            {boots && <SortHead field="id" label={t('col.id')} state={sortState} className="text-center" />}
           </TableRow>
         </TableHeader>
         <TableBody className={isFetching ? 'opacity-70' : undefined}>
@@ -71,13 +74,22 @@ export function EquipmentPage({ kind }: { kind: EquipmentKind }) {
                 <EquipmentImage kind={kind} code={e.id} size={128} className={`${THUMB[kind]} object-contain`} />
               </TableCell>
               <TableCell data-grow>
-                <span className={e.name ? 'font-medium' : 'font-medium text-muted-foreground'}>
-                  {e.name ?? t('equipment.unnamed', { code: e.id })}
-                </span>
-                <ViaNote via={e.basket_via} />
+                {boots ? (
+                  <Link to={`/boots/${e.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+                    {e.name ?? t('equipment.unnamed', { code: e.id })}
+                  </Link>
+                ) : (
+                  <>
+                    <span className={e.name ? 'font-medium' : 'font-medium text-muted-foreground'}>
+                      {e.name ?? t('equipment.unnamed', { code: e.id })}
+                    </span>
+                    <ViaNote via={e.basket_via} />
+                  </>
+                )}
               </TableCell>
-              <TableCell className="text-center tabular-nums">{e.id}</TableCell>
+              {!boots && <TableCell className="text-center tabular-nums">{e.id}</TableCell>}
               <TableCell className="text-center tabular-nums">{e.wearers || '—'}</TableCell>
+              {boots && <TableCell className="text-center tabular-nums">{e.id}</TableCell>}
             </TableRow>
           ))}
           {data && data.items.length === 0 && (

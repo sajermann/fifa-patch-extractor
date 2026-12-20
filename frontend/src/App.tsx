@@ -20,6 +20,7 @@ import { SettingsPage } from '@/pages/SettingsPage'
 import { StadiumPage } from '@/pages/StadiumPage'
 import { AdboardPage } from '@/pages/AdboardPage'
 import { AdboardsPage } from '@/pages/AdboardsPage'
+import { BootPage } from '@/pages/BootPage'
 import { EquipmentPage } from '@/pages/EquipmentPage'
 import { StadiumsPage } from '@/pages/StadiumsPage'
 import { SourcePage } from '@/pages/SourcePage'
@@ -88,6 +89,7 @@ export default function App() {
                     <Route path="adboards" element={<AdboardsPage />} />
                     <Route path="adboards/:name" element={<AdboardPage />} />
                     <Route path="boots" element={<EquipmentPage key="boots" kind="boots" />} />
+                    <Route path="boots/:id" element={<BootPage />} />
                     <Route path="gloves" element={<EquipmentPage key="gloves" kind="gloves" />} />
                     <Route path="balls" element={<EquipmentPage key="balls" kind="balls" />} />
                     <Route path="stadiums/:id" element={<StadiumPage />} />

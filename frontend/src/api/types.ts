@@ -443,6 +443,12 @@ export interface EquipmentRow extends BasketNode {
   basket_via: BasketVia | null
 }
 
+export interface BootDetail extends EquipmentRow {
+  mesh: string
+  textures: string[]
+  players: Ref[]
+}
+
 export interface BasketForm {
   patch_name: string
   credits: string

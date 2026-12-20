@@ -88,7 +88,7 @@ function GameImage({
       <span className="contents" onClick={(e) => e.stopPropagation()}>
         <Dialog open={open} onOpenChange={setOpen}>
           {zoomLabel && (
-            <DialogTrigger type="button" title={zoomLabel} aria-label={zoomLabel} className="inline-flex shrink-0 cursor-zoom-in rounded focus-visible:outline-2 focus-visible:outline-ring">
+            <DialogTrigger type="button" title={zoomLabel} aria-label={zoomLabel} className="inline-flex max-w-full shrink-0 cursor-zoom-in rounded focus-visible:outline-2 focus-visible:outline-ring">
               {image}
             </DialogTrigger>
           )}
@@ -392,16 +392,21 @@ export function EquipmentImage({
   code,
   size,
   className,
+  alt = "",
+  zoomLabel,
 }: {
   kind: string;
   code: number;
   size?: number;
   className?: string;
+  alt?: string;
+  zoomLabel?: string;
 }) {
   return (
     <GameImage
       url={`/api/image/equipment/${kind}/${code}${size ? `?size=${size}` : ""}`}
-      alt=""
+      alt={alt}
+      zoomLabel={zoomLabel}
       className={className}
       fallback={<ImageOff className="size-1/2" />}
     />

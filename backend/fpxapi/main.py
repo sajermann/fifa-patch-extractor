@@ -302,6 +302,23 @@ def list_equipment(kind: str, q: str = '', used: Optional[str] = None, in_basket
     return _ids_or_page(kind, rows, ids_only, sort, dir, page, size)
 
 
+@app.get('/api/equipment/boots/{code}')
+def boot_detail(code: int):
+    """A boot's files and every player who wears it, regardless of the basket."""
+    src, idx = ready()
+    row = idx.equipment['boots'].get(code)
+    if row is None:
+        raise ApiError(404, 'not_found')
+    files = equipment.code_files('boot', code, src.files.list(equipment.folder('boot')))
+    players = [{'id': pid, 'name': idx.players[pid]['name']}
+               for pid, raw in src.players.items() if raw.get('shoetypecode') == code]
+    players.sort(key=lambda player: (views.fold(player['name']), player['id']))
+    return {**_with_basket('boots', [row])[0],
+            'mesh': equipment.mesh_path('boot', code).rsplit('/', 1)[-1],
+            'textures': [path.rsplit('/', 1)[-1] for path in files if path.endswith('_textures.rx3')],
+            'players': players}
+
+
 @app.get('/api/leagues')
 def list_leagues(q: str = '', country: Optional[int] = None, level: Optional[int] = None,
                  in_basket: Optional[str] = None, sort: Optional[str] = None, dir: Optional[str] = None,
@@ -791,11 +808,7 @@ def equipment_image(kind: str, code: int, size: Optional[int] = None):
 
     def make():
         mesh_path = equipment.mesh_path(one, code)
-        texture_path = equipment.texture_path(one, code)
-        if not src.files.exists(texture_path):
-            others = [p for p in equipment.code_files(one, code, src.files.list(equipment.folder(one)))
-                      if p.endswith('_textures.rx3')]
-            texture_path = others[0] if others else None
+        texture_path = equipment.texture_file(src.files, one, code)
         mesh_stamp = src.files.stamp(mesh_path)
         texture_stamp = src.files.stamp(texture_path) if texture_path else None
         if mesh_stamp is None or texture_stamp is None:

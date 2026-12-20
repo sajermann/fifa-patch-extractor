@@ -52,6 +52,15 @@ def code_files(kind: str, code: int, listing: list[str]) -> list[str]:
     return sorted(p for p in listing if own.fullmatch(p.rsplit('/', 1)[-1]))
 
 
+def texture_file(files, kind: str, code: int) -> str | None:
+    """The default color texture, or the first available design of a boot."""
+    path = texture_path(kind, code)
+    if files.exists(path):
+        return path
+    return next((p for p in code_files(kind, code, files.list(folder(kind)))
+                 if p.endswith('_textures.rx3')), None)
+
+
 def names(src, kind: str) -> dict[int, str]:
     """{code: name} in the source's language database (the first spelling wins)."""
     out: dict[int, str] = {}

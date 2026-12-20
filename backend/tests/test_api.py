@@ -372,6 +372,12 @@ def test_equipment(client):
     assert [b['id'] for b in boots['items']] == [fakegame.GAME_BOOT, fakegame.GAME_BOOT * 10 + 1]
     boot = boots['items'][0]
     assert (boot['name'], boot['wearers'], boot['listed'], boot['files'], boot['in_basket']) == ('B01', 1, True, 2, False)
+    detail_url = f'/api/equipment/boots/{fakegame.GAME_BOOT}'
+    detail = client.get(detail_url).json()
+    assert detail['mesh'] == f'shoe_{fakegame.GAME_BOOT}.rx3'
+    assert detail['textures'] == [f'shoe_{fakegame.GAME_BOOT}_0_textures.rx3']
+    assert detail['players'] == [{'id': fakegame.STAR, 'name': client.get(f'/api/players/{fakegame.STAR}').json()['name']}]
+    assert client.get('/api/equipment/boots/0').status_code == 404
     assert client.get('/api/equipment/boots', params={'q': 'b01'}).json()['total'] == 1
     assert client.get('/api/equipment/boots', params={'used': 'no'}).json()['total'] == 1
     assert client.get('/api/equipment/gloves').json()['items'][0]['name'] == 'G01'
@@ -382,6 +388,9 @@ def test_equipment(client):
 
     def op(name, **args):
         return client.post('/api/basket', json={'op': name, 'args': args})
+    assert op('add_equipment', kind='boots', id=fakegame.GAME_BOOT).json()['boots'] == 1
+    assert client.get(detail_url).json()['in_basket']
+    assert op('remove_equipment', kind='boots', id=fakegame.GAME_BOOT).json()['boots'] == 0
     assert op('add_equipment', kind='balls', id=fakegame.GAME_BALL).json()['balls'] == 1
     assert op('add_equipment', kind='hats', id=1).status_code == 400
     assert client.get('/api/equipment/balls', params={'in_basket': 'yes'}).json()['total'] == 1

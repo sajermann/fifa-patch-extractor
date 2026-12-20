@@ -22,7 +22,7 @@ Files (data/sceneassets/, all RX3l), in the game's reference pose (cm, y up, fac
 import io
 from functools import lru_cache
 
-from . import gltf, rx3, rx3mesh
+from . import equipment, gltf, rx3, rx3mesh
 
 ASSETS = 'data/sceneassets/'
 CM_TO_M = 0.01
@@ -186,6 +186,11 @@ def texture_png(files, name: str, code: int, real: bool = False) -> bytes:
     if name not in TEXTURES:
         raise PreviewError(name)
     path, texture = TEXTURES[name]
+    if name == 'shoe':
+        # The equipment preview and its thumbnail use the same design when design 0 is missing.
+        found = equipment.texture_file(files, 'boot', code)
+        if found is not None:
+            path = found.removeprefix(ASSETS)
     d = _rx3(files, path.format(code=code, cls=cls))
     try:
         t = rx3.by_name(d, texture) if texture else rx3.textures(d)[0]
