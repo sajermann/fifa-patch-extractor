@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/api/client'
 import { SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
-import type { AdboardRow } from '@/api/types'
 import { Badge, BasketCheckVia, ViaNote } from '@/components/common/detail'
 import { AdboardImage } from '@/components/common/pictures'
 import { useI18n } from '@/i18n'
@@ -23,16 +22,19 @@ export function AdboardsPage() {
   const op = useBasketOp()
   const tree = useTreeOp()
   const sortState = { sort: list.sort, dir: list.dir, update: list.update, current: data?.sort ?? '', currentDir: data?.dir ?? '' }
-  const any = (v: number | null) => (v === null ? t('adboards.any') : String(v))
-  const what = (b: AdboardRow) =>
-    b.kind === 'game'
-      ? t('adboards.gameBoard', { number: b.number ?? '?' })
-      : [
-          t('adboards.team', { team: b.team ?? any(b.team_id) }),
-          t('adboards.tournament', { tournament: b.league ? `${b.league} (${b.tournament})` : any(b.tournament) }),
-          t('adboards.stadium', { stadium: any(b.stadium) }),
-          t('adboards.variant', { variant: b.variant ?? 0 }),
-        ].join(' · ')
+  // a patch board's team or league: a link when the game has it, its id when not, "any" for 0; a game board has none
+  const named = (id: number | null, name: string | null, path: string, specific: boolean) =>
+    !specific ? (
+      <span className="text-muted-foreground">—</span>
+    ) : id === null ? (
+      <span className="text-muted-foreground">{t('adboards.any')}</span>
+    ) : name ? (
+      <Link to={`${path}/${id}`} className="underline-offset-4 hover:underline focus-visible:underline">
+        {name}
+      </Link>
+    ) : (
+      <span className="tabular-nums text-muted-foreground">{id}</span>
+    )
   return (
     <div className={LIST_PAGE}>
       <div>
@@ -61,7 +63,8 @@ export function AdboardsPage() {
             <TableHead className="w-12" />
             <SortHead field="id" label={t('adboards.file')} state={sortState} />
             <SortHead field="kind" label={t('adboards.kind')} state={sortState} className="text-center" />
-            <TableHead>{t('adboards.what')}</TableHead>
+            <SortHead field="team" label={t('col.teams')} state={sortState} />
+            <SortHead field="league" label={t('col.leagues')} state={sortState} />
           </TableRow>
         </TableHeader>
         <TableBody className={isFetching ? 'opacity-70' : undefined}>
@@ -86,12 +89,13 @@ export function AdboardsPage() {
               <TableCell className="text-center">
                 <Badge>{b.kind === 'game' ? t('adboards.kindGame') : t('adboards.kindSpecific')}</Badge>
               </TableCell>
-              <TableCell className="text-muted-foreground">{what(b)}</TableCell>
+              <TableCell>{named(b.team_id, b.team, '/teams', b.kind === 'specific')}</TableCell>
+              <TableCell>{named(b.tournament, b.league, '/leagues', b.kind === 'specific')}</TableCell>
             </TableRow>
           ))}
           {data && data.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+              <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                 {t('list.empty')}
               </TableCell>
             </TableRow>
