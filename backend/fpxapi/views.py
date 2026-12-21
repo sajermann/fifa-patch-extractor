@@ -1,6 +1,5 @@
 """What the screens show: one summary row per country, league, team, player and stadium (built once per loaded game), the filters,
 sorting and pagination of the lists (always here, never in the browser) and the detail of one item."""
-import math
 import unicodedata
 
 from fpx import equipment, fifa14, kitfonts, looks, stadium3d
@@ -61,17 +60,11 @@ class Index:
             self.equipment[key] = {code: self._equipment_row(item) for code, item in items.items()}
             if kind in looks.FONT_KINDS:
                 self.font_files[key] = {code: item['files'] for code, item in items.items()}
-        self.font_teams: dict[str, dict[int, list[dict]]] = {kind: {} for kind in FONT_TYPES.values()}
-        for team in sorted(self.teams.values(), key=lambda team: (fold(team['name']), team['id'])):
-            for kind, codes in looks.team_fonts(src, team['id']).items():
-                for code in codes:
-                    self.font_teams[EQUIPMENT_LISTS[kind]].setdefault(code, []).append(
-                        {'id': team['id'], 'name': team['name']})
         for code, files in self.font_files['name_fonts'].items():
             if data := src.files.read(files[0]):
                 self.equipment['name_fonts'][code]['name'] = kitfonts.family_name(data)
         self._number_inks: dict[str, list[int] | None] = {}
-        self._search = {
+        self.search_text = {
             'nations': {i: fold(' '.join([str(i), *self.src.nation_all_names(i).values()])) for i in self.nations},
             'leagues': {i: fold(' '.join([str(i), *self.src.league_all_names(i).values()])) for i in self.leagues},
             'teams': {i: fold(' '.join([str(i), *self.src.team_all_names(i).values()])) for i in self.teams},
@@ -261,14 +254,6 @@ class Index:
 
     # ---- lists --------------------------------------------------------------------------------------------------
 
-    def search(self, kind: str, ids, q: str):
-        needle = fold(q).strip()
-        if not needle:
-            return ids
-        words = needle.split()
-        texts = self._search[kind]
-        return [i for i in ids if all(w in texts[i] for w in words)]
-
 
 EQUIPMENT_LISTS = {'boot': 'boots', 'glove': 'gloves', 'ball': 'balls', 'eyes': 'eyes', 'hair': 'hair',
                    'beard': 'beards', 'numberfont': 'number_fonts', 'namefont': 'name_fonts'}
@@ -292,25 +277,12 @@ DEFAULT_SORT = {**{kind: ('id', 'asc') for kind in EQUIPMENT_KIND},
                 'adboards': ('id', 'asc'), 'formations': ('id', 'asc'), 'stadiums': ('name', 'asc'), 'nations': ('name', 'asc'), 'leagues': ('name', 'asc'), 'teams': ('name', 'asc'), 'players': ('overall', 'desc')}
 
 
-def page(rows: list[dict], kind: str, sort: str | None, direction: str | None, page_no: int, size: int) -> dict:
-    """Sorted page of `rows` (summaries). Missing values always go last."""
+def order_of(kind: str, sort: str | None, direction: str | None) -> tuple[str, bool]:
+    """(the column a list is sorted by, whether from the biggest) for what the screen asked."""
     key, default_dir = DEFAULT_SORT[kind]
     if sort in SORTS[kind]:
         key = sort
         default_dir = 'asc' if key in ('name', 'kind', 'country', 'league', 'nationality', 'team', 'position_code',
                                        'birthdate') or kind == 'adboards' or \
             (kind in EQUIPMENT_KIND and key != 'wearers') or (kind == 'fonts' and key == 'id') else 'desc'
-    desc = (direction or default_dir) == 'desc'
-    present = [r for r in rows if r.get(key) is not None]
-    missing = [r for r in rows if r.get(key) is None]
-
-    def sort_key(r):
-        v = r[key]
-        return (fold(v) if isinstance(v, str) else v, r['id'])
-    present.sort(key=sort_key, reverse=desc)
-    rows = present + missing
-    size = size if size in PAGE_SIZES else DEFAULT_PAGE_SIZE
-    pages = max(1, math.ceil(len(rows) / size))
-    page_no = min(max(1, page_no), pages)
-    return {'items': rows[(page_no - 1) * size:page_no * size], 'total': len(rows), 'page': page_no, 'size': size,
-            'pages': pages, 'sort': key, 'dir': 'desc' if desc else 'asc'}
+    return key, (direction or default_dir) == 'desc'

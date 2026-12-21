@@ -3,11 +3,17 @@ import { api, type ListParams } from '@/api/client'
 import type { BasketCounts, EquipmentKind, NotificationQuery } from '@/api/types'
 import { toast } from '@/lib/notify'
 
+/** How long the status is taken as it is: every part of a screen reads it, and each one asked for it again when it
+ * appeared. Everything that changes it invalidates 'status' or stores the new counts; this only catches what changes
+ * elsewhere (the backend started again, another tab). */
+const STATUS_FRESH = 30_000
+
 /** The backend status; polled while a game loads. */
 export function useStatus() {
   return useQuery({
     queryKey: ['status'],
     queryFn: api.status,
+    staleTime: STATUS_FRESH,
     refetchInterval: (q) => (q.state.data?.source.state === 'loading' ? 500 : false),
   })
 }

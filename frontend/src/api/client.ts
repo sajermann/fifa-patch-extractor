@@ -6,6 +6,7 @@ import type {
   ExportFile,
   ExportJob,
   MachineInfo,
+  KitInfo,
   LeagueDetail,
   NationDetail,
   NationRow,
@@ -116,6 +117,8 @@ export const api = {
   nation: (id: number) => get<NationDetail>(`/api/nations/${id}`),
   league: (id: number) => get<LeagueDetail>(`/api/leagues/${id}`),
   team: (id: number) => get<TeamDetail>(`/api/teams/${id}`),
+  /** The team's kits, read from the game's files: only the Kits tab asks for them. */
+  teamKits: (id: number) => get<KitInfo[]>(`/api/teams/${id}/kits`),
   player: (id: number) => get<PlayerDetail>(`/api/players/${id}`),
   previewLook: (id: number) => get<PreviewLook>(`/api/preview/look/${id}`),
 

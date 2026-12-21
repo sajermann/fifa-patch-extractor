@@ -90,7 +90,7 @@ export function TeamPage() {
         <TabsList className="shrink-0">
           <TabsTrigger value="data">{t('tab.data')}</TabsTrigger>
           <TabsTrigger value="crest">{t('tab.crestColors')}</TabsTrigger>
-          <TabsTrigger value="kits">{t('tab.kits', { count: data.kits.length })}</TabsTrigger>
+          <TabsTrigger value="kits">{t('tab.kits', { count: data.kit_count })}</TabsTrigger>
           <TabsTrigger value="crowd">{t('tab.crowd')}</TabsTrigger>
           <TabsTrigger value="leagues">{t('section.leaguesCount', { count: data.league_rows.length })}</TabsTrigger>
           <TabsTrigger value="roster">{t('tab.roster', { count: data.roster.length })}</TabsTrigger>
@@ -642,8 +642,11 @@ function Kits({ data }: { data: TeamDetail }) {
   const { t } = useI18n()
   const token = useToken()
   const [shown, setShown] = useState<number | null>(null)
-  if (!data.kits.length) return <p className="py-6 text-sm text-muted-foreground">{t('teams.noKits')}</p>
-  const kit = data.kits.find((k) => k.type === shown) ?? data.kits[0]
+  const { data: kits, error } = useQuery({ queryKey: ['team-kits', token, data.id], queryFn: () => api.teamKits(data.id), enabled: !!token, staleTime: Infinity })
+  if (error) return <p className="text-destructive">{error.message}</p>
+  if (!kits) return <LoadingBlock />
+  if (!kits.length) return <p className="py-6 text-sm text-muted-foreground">{t('teams.noKits')}</p>
+  const kit = kits.find((k) => k.type === shown) ?? kits[0]
   const wearer = wearerOf(data.roster, kit.type)
   const preview = previewKit(token, data.id, kit.type, { collar: kit.fields.jerseycollargeometrytype ?? 0, number: wearer.number, name: wearer.name })
   return (
@@ -654,7 +657,7 @@ function Kits({ data }: { data: TeamDetail }) {
     >
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-4 2xl:grid-cols-2">
-          {data.kits.map((k) => (
+          {kits.map((k) => (
             // the kit being previewed gets a ring, like in the FIFA 14 Studio
             <div key={k.type} className={cn('space-y-4 rounded-lg border p-4', k.type === kit.type && 'ring-2 ring-primary/50')}>
               <div className="flex items-center justify-between gap-2">

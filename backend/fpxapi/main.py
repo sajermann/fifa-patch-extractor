@@ -19,13 +19,13 @@ from . import settings  # noqa: I001 - first: it puts the core folder on the pat
 from fpx import (equipment, fifa14, images, kitfonts, kitlook, kitprint, looks, package, preview, rx3, stadium3d,  # noqa: E402
                  workers)
 
-from . import chant_preview, dialogs, tree, views  # noqa: E402
+from . import chant_preview, details, dialogs, queries, views  # noqa: E402
 from .state import Basket, Exports, Selections, SourceHolder
 
 log = logging.getLogger('fpxapi')
 
-source = SourceHolder()
-basket = Basket(os.path.join(settings.DATA_DIR, 'basket.json'))
+source = SourceHolder(os.path.join(settings.DATA_DIR, 'cache', 'games'))
+basket = Basket(os.path.join(settings.DATA_DIR, 'basket.sqlite'), os.path.join(settings.DATA_DIR, 'basket.json'))
 selections = Selections(os.path.join(settings.DATA_DIR, 'selections'))
 exports = Exports()
 
@@ -127,164 +127,36 @@ def forget_recent(path: str):
 # ---- lists --------------------------------------------------------------------------------------------------------
 
 def basket_counts() -> dict:
-    """How many of each go in the package: stadiums, board files, boots, gloves and balls count the ones picked on
-    their own and the ones that go with the teams, leagues and players of the basket (each once)."""
-    d = basket.data
-    out = {'nations': len(d['nations']), 'leagues': len(d['leagues']), 'teams': len(d['teams']),
-           'players': len(basket.player_ids()), 'stadiums': len(d['stadiums']), 'adboards': len(d['adboards']),
-           'formations': len(d['formations']),
-           **{kind: len(d[kind]) for kind in views.EQUIPMENT_KIND}}
-    if source.state == 'ready' and source.src is not None and source.index is not None:
-        out.update(tree.package_counts(d, source.src, source.index))
-    return out
+    """How many of each go in the package (queries.counts)."""
+    return queries.counts(source.tables if source.state == 'ready' else None, basket.file())
 
 
-ON_THEIR_OWN = ('nations', 'stadiums', 'adboards', 'formations', *views.EQUIPMENT_KIND)  # basket lists of ids picked alone
-
-
-def _row_key(kind: str, row_id) -> str:
-    """The selection tree's node of a list row (a player: where the basket has it, a team of it or on its own)."""
-    if kind == 'players':
-        d = basket.data
-        if row_id not in d['players']:
-            team = next((k for k, v in d['teams'].items() if row_id in v['players']), None)
-            if team is not None:
-                return f'player:{team}:{row_id}'
-        return f'player:0:{row_id}'
-    if kind in views.EQUIPMENT_KIND:
-        return f'gear:{kind}:{row_id}'
-    return {'nations': 'nation', 'leagues': 'league', 'teams': 'team', 'stadiums': 'onestadium',
-            'adboards': 'adboard', 'formations': 'oneformation'}[kind] + f':{row_id}'
-
-
-VIA_SHOWN = 3  # owner names a list row shows (the rest only counted)
-
-
-def _owned(kind: str) -> dict:
-    """The items of a list of things picked on their own that go as a part of a team, league or player instead
-    ({id: [owner key]}; empty for the other lists or with no game loaded)."""
-    if kind not in tree.OWNED_LISTS or source.state != 'ready' or source.src is None:
-        return {}
-    return tree.with_owners(basket.data, source.src)[kind]
-
-
-def _via(owners: list[str]) -> dict | None:
-    """{names, total} of the owners a row goes with (the first few names), or None."""
-    if not owners or source.index is None:
-        return None
-    idx = source.index
-    tables = {'team': idx.teams, 'league': idx.leagues, 'player': idx.players}
-    names = []
-    for key in owners[:VIA_SHOWN]:
-        kind, _, oid = key.partition(':')  # owner keys of tree.with_owners: <team|league|player>:<id>
-        row = tables[kind].get(int(oid))
-        names.append(row['name'] if row and row.get('name') else f'#{oid}')
-    return {'names': names, 'total': len(owners)}
-
-
-def _with_basket(kind: str, rows: list[dict]) -> list[dict]:
-    """The rows with in_basket (the item itself goes) and their node in the selection tree: basket_key,
-    basket_state (full | only | part | none) and basket_count ({on, total} of what is right inside, or None).
-    The lists of things picked on their own also say basket_via: {names, total} of the teams, leagues or players
-    it goes with (it goes even when not picked on its own), or None."""
-    if kind in ON_THEIR_OWN:
-        inside = set(basket.data[kind])
-    elif kind == 'leagues':
-        inside = set(basket.data['leagues'])
-    elif kind == 'teams':
-        inside = {int(k) for k in basket.data['teams']}
-    else:
-        inside = basket.player_ids()
-    src = source.src if source.state == 'ready' else None
-    t = tree.Tree(basket.data, src) if src else None
-    owned = _owned(kind)
-    out = []
-    for r in rows:
-        key = _row_key(kind, r['id'])
-        row = {**r, 'in_basket': r['id'] in inside, 'basket_key': key,
-               'basket_state': 'full' if r['id'] in inside else 'none', 'basket_count': None}
-        if kind in tree.OWNED_LISTS:
-            row['basket_via'] = _via(owned.get(r['id'], []))
-        if t is not None and kind in ('nations', 'leagues', 'teams', 'players'):
-            kids = t.children(key)
-            row['basket_state'] = t.state(key)
-            row['basket_count'] = {'on': sum(t.state(k) != 'none' for k in kids), 'total': len(kids)} if kids else None
-        if kind == 'teams':
-            team = basket.data['teams'].get(str(r['id']))
-            row['basket_players'] = len(team['players']) if team else 0
-        out.append(row)
-    return out
-
-
-def _ids_or_page(kind: str, rows: list[dict], ids_only: bool, sort, dir, page, size):
-    """ids_only: the ids of every row that passes the filters (the header's "select all"), else one sorted page."""
-    if ids_only:
-        return {'ids': [r['id'] for r in rows]}
-    out = views.page(rows, kind, sort, dir, page, size)
-    out['items'] = _with_basket(kind, out['items'])
-    return out
-
-
-def _yes_no(value: Optional[str]):
-    return {'yes': True, 'no': False}.get(value or '')
-
-
-def _basket_filter(kind: str, rows: list[dict], value: Optional[str]):
-    want = _yes_no(value)
-    if want is None:
-        return rows
-    if kind in ON_THEIR_OWN:
-        inside = set(basket.data[kind])
-    elif kind == 'leagues':
-        inside = set(basket.data['leagues'])
-    elif kind == 'teams':
-        inside = {int(k) for k in basket.data['teams']}
-    else:
-        inside = basket.player_ids()
-    inside = set(inside) | set(_owned(kind))  # what goes with a team, league or player goes too
-    return [r for r in rows if (r['id'] in inside) == want]
+def _items(name: str, sort, dir, page, size, ids_only: bool, /, **asked) -> dict:
+    """A page (or the ids) of a list: one query."""
+    ready()
+    return queries.item_list(source.tables, basket.file(), name, asked, sort, dir, page, size, ids_only)
 
 
 @app.get('/api/nations')
 def list_nations(q: str = '', confederation: Optional[int] = None, leagues: Optional[str] = None,
                  in_basket: Optional[str] = None, sort: Optional[str] = None, dir: Optional[str] = None,
                  page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
-    _, idx = ready()
-    rows = [idx.nations[i] for i in idx.search('nations', list(idx.nations), q)]
-    if confederation is not None:
-        rows = [r for r in rows if r['confederation'] == confederation]
-    if (want := _yes_no(leagues)) is not None:
-        rows = [r for r in rows if (r['league_count'] > 0) == want]
-    rows = _basket_filter('nations', rows, in_basket)
-    return _ids_or_page('nations', rows, ids_only, sort, dir, page, size)
+    return _items('nations', sort, dir, page, size, ids_only, q=q, confederation=confederation, leagues=leagues,
+                  in_basket=in_basket)
 
 
 @app.get('/api/stadiums')
 def list_stadiums(q: str = '', country: Optional[int] = None, home: Optional[str] = None,
                   in_basket: Optional[str] = None, sort: Optional[str] = None, dir: Optional[str] = None,
                   page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
-    _, idx = ready()
-    rows = [idx.stadiums[i] for i in idx.search('stadiums', list(idx.stadiums), q)]
-    if country is not None:
-        rows = [r for r in rows if r['country_id'] == country]
-    if (want := _yes_no(home)) is not None:
-        rows = [r for r in rows if (r['home_team_id'] is not None) == want]
-    rows = _basket_filter('stadiums', rows, in_basket)
-    return _ids_or_page('stadiums', rows, ids_only, sort, dir, page, size)
+    return _items('stadiums', sort, dir, page, size, ids_only, q=q, country=country, home=home, in_basket=in_basket)
 
 
 @app.get('/api/adboards')
 def list_adboards(q: str = '', kind: Optional[str] = None, in_basket: Optional[str] = None, sort: Optional[str] = None,
                   dir: Optional[str] = None, page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
     """The board files of the game: its own boards and the ones a patch's stadium script names."""
-    _, idx = ready()
-    name = q.strip().lower()
-    ids = [name] if name in idx.adboards else idx.search('adboards', list(idx.adboards), q)
-    rows = [idx.adboards[i] for i in ids]
-    if kind in ('game', 'specific'):
-        rows = [r for r in rows if r['kind'] == kind]
-    rows = _basket_filter('adboards', rows, in_basket)
-    return _ids_or_page('adboards', rows, ids_only, sort, dir, page, size)
+    return _items('adboards', sort, dir, page, size, ids_only, q=q, kind=kind, in_basket=in_basket)
 
 
 @app.get('/api/formations')
@@ -293,14 +165,7 @@ def list_formations(q: str = '', kind: Optional[str] = None, used: Optional[str]
                     page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
     """The rows of the formations table: the shared ones (team -1, any team may point at them) and the teams' own;
     kind: shared | team; used: a team plays it."""
-    _, idx = ready()
-    rows = [idx.formations[i] for i in idx.search('formations', list(idx.formations), q)]
-    if kind in ('shared', 'team'):
-        rows = [r for r in rows if r['shared'] == (kind == 'shared')]
-    if (want := _yes_no(used)) is not None:
-        rows = [r for r in rows if (r['team_count'] > 0) == want]
-    rows = _basket_filter('formations', rows, in_basket)
-    return _ids_or_page('formations', rows, ids_only, sort, dir, page, size)
+    return _items('formations', sort, dir, page, size, ids_only, q=q, kind=kind, used=used, in_basket=in_basket)
 
 
 @app.get('/api/fonts')
@@ -309,25 +174,12 @@ def list_fonts(q: str = '', type: Optional[str] = None, used: Optional[str] = No
                size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
     """The kit number and name fonts in one table, with separate basket keys for shared ids."""
     _, idx = ready()
-    kinds = (views.FONT_TYPES[type],) if type in views.FONT_TYPES else views.FONT_TYPES.values()
-    want_used = _yes_no(used)
-    rows = []
-    for kind in kinds:
-        items = idx.equipment[kind]
-        teams = idx.font_teams[kind]
-        matching = [items[code] for code in idx.search(kind, list(items), q)
-                    if want_used is None or bool(teams.get(code)) == want_used]
-        rows.extend({**row, 'kind': kind, 'team_count': len(teams.get(row['id'], ()))}
-                    for row in _basket_filter(kind, matching, in_basket))
-    if ids_only:
-        return {'ids': [_row_key(row['kind'], row['id']) for row in rows]}
-    out = views.page(rows, 'fonts', sort, dir, page, size)
-    page_rows = out['items']
-    items = {row['basket_key']: row for kind in kinds
-             for row in _with_basket(kind, [r for r in page_rows if r['kind'] == kind])}
-    out['items'] = [items[_row_key(row['kind'], row['id'])] for row in page_rows]
-    for row in out['items']:
-        row['font_colors'] = idx.font_colors(row['id']) if row['kind'] == 'number_fonts' else None
+    out = _items('fonts', sort, dir, page, size, ids_only, q=q, type=type, used=used, in_basket=in_basket)
+    for row in out.get('items', ()):
+        if row['kind'] == 'number_fonts':
+            if row['font_colors'] is None:  # the game has just opened: not in its tables yet
+                row['font_colors'] = idx.font_colors(row['id'])
+            row['font_colors'] = [{**c, 'missing': []} for c in row['font_colors']]  # only the font's screen shows them
     return out
 
 
@@ -338,13 +190,7 @@ def list_equipment(kind: str, q: str = '', used: Optional[str] = None, in_basket
     """The game's boots, goalkeeper gloves or balls (kind: boots | gloves | balls); used: worn by a player / a team."""
     if kind not in views.EQUIPMENT_KIND:
         raise ApiError(404, 'not_found')
-    _, idx = ready()
-    items = idx.equipment[kind]
-    rows = [items[i] for i in idx.search(kind, list(items), q)]
-    if (want := _yes_no(used)) is not None:
-        rows = [r for r in rows if (r['wearers'] > 0) == want]
-    rows = _basket_filter(kind, rows, in_basket)
-    return _ids_or_page(kind, rows, ids_only, sort, dir, page, size)
+    return _items(kind, sort, dir, page, size, ids_only, q=q, used=used, in_basket=in_basket)
 
 
 @app.get('/api/equipment/{kind}/{code}')
@@ -354,67 +200,32 @@ def equipment_detail(kind: str, code: int):
     if one is None:
         raise ApiError(404, 'not_found')
     src, idx = ready()
-    row = idx.equipment[kind].get(code)
-    if row is None:
-        raise ApiError(404, 'not_found')
-    if one in looks.KINDS:
-        return _look_detail(src, idx, kind, one, code, row)
-    files = equipment.code_files(one, code, src.files.list(equipment.folder(one)))
-    table, column, *_ = equipment.EQUIPMENT[one]
-    raw_rows, summaries = (src.teams, idx.teams) if table == 'teams' else (src.players, idx.players)
-    users = [{'id': oid, 'name': summaries[oid]['name']} for oid, raw in raw_rows.items() if raw.get(column) == code]
-    users.sort(key=lambda user: (views.fold(user['name']), user['id']))
-    return {**_with_basket(kind, [row])[0],
-            'mesh': equipment.mesh_path(one, code).rsplit('/', 1)[-1],
-            'textures': [path.rsplit('/', 1)[-1] for path in files if path.endswith('_textures.rx3')],
-            table: users}
-
-
-def _look_detail(src, idx, kind: str, one: str, code: int, row: dict) -> dict:
-    """A generic eyes, hair or beard or a kit font: its files and the players (fonts: teams) that use it."""
-    if one in looks.PLAYER_KINDS:
-        files = looks.code_files(one, code, looks.listing(src, one))
-        column = looks.COLUMN[one]
-        users = [{'id': pid, 'name': idx.players[pid]['name']} for pid, raw in src.players.items()
-                 if raw.get(column) == code and pid in idx.players]
-        table = 'players'
-    else:
-        files = idx.font_files[kind][code]
-        users = idx.font_teams[kind].get(code, [])
-        table = 'teams'
-    font_colors = idx.font_colors(code, include_missing=True) if one == 'numberfont' else None
-    return {**_with_basket(kind, [row])[0], 'file_names': [path.rsplit('/', 1)[-1] for path in files],
-            'colors': [c['color'] for c in font_colors] if font_colors is not None else None,
-            'font_colors': font_colors, table: sorted(users, key=lambda user: (views.fold(user['name']), user['id']))}
+    out = _found(details.equipment(source.tables, basket.file(), kind, code))
+    colors = out.pop('font_colors')
+    if one not in looks.KINDS:
+        files = equipment.code_files(one, code, src.files.list(equipment.folder(one)))
+        return {**out, 'mesh': equipment.mesh_path(one, code).rsplit('/', 1)[-1],
+                'textures': [path.rsplit('/', 1)[-1] for path in files if path.endswith('_textures.rx3')]}
+    files = looks.code_files(one, code, looks.listing(src, one)) if one in looks.PLAYER_KINDS else idx.font_files[kind][code]
+    if one == 'numberfont' and colors is None:  # the game has just opened: not in its tables yet
+        colors = idx.font_colors(code, include_missing=True)
+    return {**out, 'file_names': [path.rsplit('/', 1)[-1] for path in files],
+            'colors': [c['color'] for c in colors] if colors is not None else None, 'font_colors': colors}
 
 
 @app.get('/api/leagues')
 def list_leagues(q: str = '', country: Optional[int] = None, level: Optional[int] = None,
                  in_basket: Optional[str] = None, sort: Optional[str] = None, dir: Optional[str] = None,
                  page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
-    _, idx = ready()
-    rows = [idx.leagues[i] for i in idx.search('leagues', list(idx.leagues), q)]
-    if country is not None:
-        rows = [r for r in rows if r['country_id'] == country]
-    if level is not None:
-        rows = [r for r in rows if r['level'] == level]
-    rows = _basket_filter('leagues', rows, in_basket)
-    return _ids_or_page('leagues', rows, ids_only, sort, dir, page, size)
+    return _items('leagues', sort, dir, page, size, ids_only, q=q, country=country, level=level, in_basket=in_basket)
 
 
 @app.get('/api/teams')
 def list_teams(q: str = '', league: Optional[int] = None, kits: Optional[str] = None, national: Optional[str] = None,
                in_basket: Optional[str] = None, sort: Optional[str] = None, dir: Optional[str] = None,
                page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
-    src, idx = ready()
-    ids = list(idx.teams) if league is None else src.league_teams.get(league, [])
-    rows = [idx.teams[i] for i in idx.search('teams', [i for i in ids if i in idx.teams], q)]
-    if (want := _yes_no(kits)) is not None:
-        rows = [r for r in rows if (r['kit_count'] > 0) == want]
-    if (want := _yes_no(national)) is not None:
-        rows = [r for r in rows if (r['national_team_of'] is not None) == want]
-    rows = _basket_filter('teams', rows, in_basket)
-    return _ids_or_page('teams', rows, ids_only, sort, dir, page, size)
+    return _items('teams', sort, dir, page, size, ids_only, q=q, league=league, kits=kits, national=national,
+                  in_basket=in_basket)
 
 
 @app.get('/api/players')
@@ -424,176 +235,64 @@ def list_players(q: str = '', team: Optional[int] = None, league: Optional[int] 
                  face: Optional[str] = None, in_basket: Optional[str] = None,
                  sort: Optional[str] = None, dir: Optional[str] = None,
                  page: int = 1, size: int = views.DEFAULT_PAGE_SIZE, ids_only: bool = False):
-    src, idx = ready()
-    if team is not None:
-        ids = [ln['playerid'] for ln in src.team_links.get(team, [])]
-    elif league is not None:
-        ids = list(dict.fromkeys(ln['playerid'] for t in src.league_teams.get(league, [])
-                                 for ln in src.team_links.get(t, [])))
-    else:
-        ids = list(idx.players)
-    rows = [idx.players[i] for i in idx.search('players', [i for i in ids if i in idx.players], q)]
-    if nation is not None:
-        rows = [r for r in rows if r['nationality_id'] == nation]
-    if position is not None:
-        rows = [r for r in rows if r['position_code'] == position]
-    if min_overall is not None:
-        rows = [r for r in rows if (r['overall'] or 0) >= min_overall]
-    if max_overall is not None:
-        rows = [r for r in rows if (r['overall'] or 0) <= max_overall]
-    if (want := _yes_no(face)) is not None:
-        rows = [r for r in rows if r['has_face'] == want]
-    rows = _basket_filter('players', rows, in_basket)
-    return _ids_or_page('players', rows, ids_only, sort, dir, page, size)
+    return _items('players', sort, dir, page, size, ids_only, q=q, team=team, league=league, nation=nation,
+                  position=position, min_overall=min_overall, max_overall=max_overall, face=face, in_basket=in_basket)
 
 
 @app.get('/api/options')
 def filter_options():
-    """Small lists for the filter selects: leagues, nations (with players) and positions."""
-    src, idx = ready()
-    used_nations = ({r['nationality_id'] for r in idx.players.values()} | {r['country_id'] for r in idx.leagues.values()}
-                    | {r['country_id'] for r in idx.stadiums.values()})
-    return {
-        'leagues': sorted(({'id': r['id'], 'name': r['name']} for r in idx.leagues.values()),
-                          key=lambda r: views.fold(r['name'])),
-        'nations': sorted(({'id': nid, 'name': idx.nations[nid]['name']} for nid in src.nations
-                           if nid in used_nations), key=lambda r: views.fold(r['name'])),
-        'confederations': sorted({r['confederation'] for r in idx.nations.values() if r['confederation'] is not None}),
-        'positions': [{'id': i, 'name': n} for i, n in enumerate(fifa14.POSITIONS[:28])],
-        'teams': sorted(({'id': r['id'], 'name': r['name']} for r in idx.teams.values()),
-                        key=lambda r: views.fold(r['name'])),
-        'levels': sorted({r['level'] for r in idx.leagues.values() if r['level'] is not None}),
-    }
+    """Small lists for the filter selects (queries.options) and the positions."""
+    ready()
+    return {**queries.options(source.tables),
+            'positions': [{'id': i, 'name': n} for i, n in enumerate(fifa14.POSITIONS[:28])]}
 
 
 @app.get('/api/lookup')
 def lookup(kind: str, ids: str = ''):
     """Names of a few items by id (filter chips, links)."""
-    _, idx = ready()
-    table = {'nations': idx.nations, 'leagues': idx.leagues, 'teams': idx.teams, 'players': idx.players,
-             'stadiums': idx.stadiums}.get(kind)
-    if table is None:
+    ready()
+    if kind not in ('nations', 'leagues', 'teams', 'players', 'stadiums'):
         raise ApiError(400, 'bad_request', kind)
-    wanted = [int(x) for x in ids.split(',') if x.strip().lstrip('-').isdigit()][:200]
-    return [{'id': i, 'name': table[i]['name']} for i in wanted if i in table]
+    return details.lookup(source.tables, kind,
+                          [int(x) for x in ids.split(',') if x.strip().lstrip('-').isdigit()][:200])
 
 
 # ---- details ------------------------------------------------------------------------------------------------------
 
-def _raw(row: dict | None) -> dict:
-    return dict(row or {})
+def _found(detail: Optional[dict]) -> dict:
+    if detail is None:
+        raise ApiError(404, 'not_found')
+    return detail
 
 
 @app.get('/api/nations/{nid}')
 def nation_detail(nid: int):
-    src, idx = ready()
-    if nid not in idx.nations:
-        raise ApiError(404, 'not_found')
-    leagues = sorted((idx.leagues[lid] for lid in src.nation_leagues.get(nid, []) if lid in idx.leagues),
-                     key=lambda r: (r['level'] if r['level'] is not None else 99, views.fold(r['name'])))
-    team = idx.nations[nid]['national_team_id']
-    audio = (src.related_rows('nationid', nid).get('audionation') or [None])[0]
-    return {
-        **_with_basket('nations', [idx.nations[nid]])[0],
-        'names': src.nation_all_names(nid),
-        'name_keys': list(fifa14.NATION_NAME_STRINGS),
-        'language_names': src.language_names('nation', nid),
-        'national_team': {'id': team, 'name': idx.teams[team]['name']} if team in idx.teams else None,
-        'leagues': _with_basket('leagues', leagues),
-        'flag_files': [{'path': p, 'where': src.files.where(p)} for p in src.flag_files(nid)],
-        'audio': _raw(audio) if audio else None,
-        'raw': _raw(src.nations[nid]),
-    }
-
-
-def _country_ref(idx, nid) -> dict | None:
-    """The country row of the countries list (flag, name, leagues, players), for a league's Countries tab."""
-    return _with_basket('nations', [idx.nations[nid]])[0] if nid in idx.nations else None
-
-
-def _equipment_ref(idx, kind: str, code: int | None) -> dict | None:
-    """A database assignment can point to a code missing from the equipment catalogue."""
-    if code is None:
-        return None
-    item = idx.equipment[kind].get(code)
-    return {'code': code, 'name': item['name'] if item else None, 'found': item is not None}
+    src, _ = ready()
+    return _found(details.nation(source.tables, basket.file(), src, nid))
 
 
 @app.get('/api/adboards/{name}')
 def adboard_detail(name: str):
-    _, idx = ready()
-    board = idx.adboards.get(name)
-    if board is None:
-        raise ApiError(404, 'not_found')
-    return {
-        **board,
-        'competitions': [{'id': cid, 'name': idx.leagues[cid]['name'] if cid in idx.leagues else None}
-                         for cid, number in views.GAME_ADBOARD_BY_COMPETITION.items() if number == board['number']],
-        'default': board['number'] == views.DEFAULT_GAME_ADBOARD,
-        'stadium_name': idx.stadiums[board['stadium']]['name'] if board['stadium'] in idx.stadiums else None,
-    }
+    ready()
+    return _found(details.adboard(source.tables, name))
 
 
 @app.get('/api/formations/{fid}')
 def formation_detail(fid: int):
-    """One row of the formations table: its columns (positions, spots, work rates, runs) and the teams that play it."""
-    src, idx = ready()
-    found = src.formation_by_id(fid)
-    if found is None or fid not in idx.formations:
-        raise ApiError(404, 'not_found')
-    teams = sorted((idx.teams[t] for t in src.formation_teams.get(fid, []) if t in idx.teams),
-                   key=lambda r: views.fold(r['name']))
-    return {
-        **_with_basket('formations', [idx.formations[fid]])[0],
-        'columns': {k: v for k, v in found['row'].items() if isinstance(v, (int, float)) and not isinstance(v, bool)},
-        'row': src.formations[fid],
-        'teams': _with_basket('teams', teams),
-    }
+    ready()
+    return _found(details.formation(source.tables, basket.file(), fid))
 
 
 @app.get('/api/stadiums/{sid}')
 def stadium_detail(sid: int):
-    src, idx = ready()
-    if sid not in idx.stadiums:
-        raise ApiError(404, 'not_found')
-    teams = sorted((idx.teams[t] for t in src.stadium_teams.get(sid, []) if t in idx.teams),
-                   key=lambda r: views.fold(r['name']))
-    return {
-        **_with_basket('stadiums', [idx.stadiums[sid]])[0],
-        'detail': idx.stadium(sid),
-        'name_keys': list(fifa14.STADIUM_NAME_STRINGS),
-        'language_names': src.language_names('stadium', sid),  # the Data tab (StadiumName_ in every language)
-        'teams': [{**r, 'stadium_custom_name': src.stadium_custom_names.get(r['id'])}
-                  for r in _with_basket('teams', teams)],
-        # the dressing files a patch's stadium script names after the stadium (banners on the stands; none in the
-        # clean game): the tournament they are for (None = any), and the league with that id
-        'dressings': [{'name': views.asset_name(b), 'tournament': b['tournament'] or None,
-                       'league': idx.leagues[b['tournament']]['name'] if b['tournament'] in idx.leagues else None}
-                      for b in src.stadium_dressings(sid)],
-    }
+    src, _ = ready()
+    return _found(details.stadium(source.tables, basket.file(), src, sid))
 
 
 @app.get('/api/leagues/{lid}')
 def league_detail(lid: int):
-    src, idx = ready()
-    if lid not in idx.leagues:
-        raise ApiError(404, 'not_found')
-    teams = sorted((idx.teams[t] for t in src.league_teams.get(lid, []) if t in idx.teams),
-                   key=lambda r: views.fold(r['name']))
-    return {
-        **_with_basket('leagues', [idx.leagues[lid]])[0],
-        'names': src.league_all_names(lid),
-        'name_keys': list(fifa14.LEAGUE_NAME_STRINGS),
-        'language_names': src.language_names('league', lid),
-        'country_row': _country_ref(idx, idx.leagues[lid]['country_id']),
-        'images': list(src.league_image_paths(lid)),
-        'teams': _with_basket('teams', teams),
-        # the league's own board files and whether they go (the selection tree's node; None = it has none)
-        'adboards': [{'name': views.asset_name(b), 'stadium': b['stadium'] or None, 'variant': b['variant']}
-                     for b in src.league_adboards(lid)],
-        'basket_boards': tree.Tree(basket.data, src).state(f'leagueboards:{lid}') if src.league_adboards(lid) else None,
-        'raw': _raw(src.leagues[lid]),
-    }
+    src, _ = ready()
+    return _found(details.league(source.tables, basket.file(), src, lid))
 
 
 KIT_FIELDS = ('jerseycollargeometrytype', 'jerseynamefonttype', 'jerseynamelayouttype', 'jerseybacknamefontcase',
@@ -625,10 +324,19 @@ def _number_missing(src, path) -> list[int]:
 
 @app.get('/api/teams/{tid}')
 def team_detail(tid: int):
-    src, idx = ready()
-    if tid not in idx.teams:
+    src, _ = ready()
+    out = _found(details.team(source.tables, basket.file(), src, tid))
+    crest = src.crest_path(tid)
+    return {**out, 'crest_where': src.files.where(crest) if crest else None, 'crowd': _crowd_info(src, tid),
+            'chant_preview': chant_preview.decoder() is not None}
+
+
+@app.get('/api/teams/{tid}/kits')
+def team_kits(tid: int):
+    """The team's kits, read from the game's files (their fonts and colors): only the Kits tab asks for them."""
+    src, _ = ready()
+    if tid not in src.teams:
         raise ApiError(404, 'not_found')
-    row = src.teams[tid]
     kit_rows = src.current_kits(tid)
     kits = []
     for kit_type, path in src.kit_paths(tid).items():
@@ -644,62 +352,7 @@ def team_detail(tid: int):
                      'shorts_number_rgb': _number_ink(src, look.get('shorts_number_path')),
                      'number_missing': _number_missing(src, look.get('number_path')),
                      'shorts_number_missing': _number_missing(src, look.get('shorts_number_path'))})
-    picked = basket.data['teams'].get(str(tid))
-    picked_players = set(picked['players']) if picked else set()
-    inside = basket.player_ids()
-    roster = []
-    for ln in src.team_links.get(tid, []):
-        p = idx.players.get(ln['playerid'])
-        if p:
-            roster.append({**p, 'jersey_number': ln.get('jerseynumber'), 'link_position': ln.get('position'),
-                           'back_name': src.player_names(ln['playerid']).get('jersey'),
-                           'link_position_name': fifa14.position_name(ln.get('position')),
-                           'picked': ln['playerid'] in picked_players, 'in_basket': ln['playerid'] in inside})
-    roster.sort(key=lambda r: (r['link_position'] if r['link_position'] is not None else 99, -(r['overall'] or 0)))
-
-    t = tree.Tree(basket.data, src)
-
-    def player_ref(pid):
-        pid = pid if isinstance(pid, int) and pid > 0 else None
-        return {'id': pid, 'name': idx.players[pid]['name']} if pid in idx.players else None
-    return {
-        **_with_basket('teams', [idx.teams[tid]])[0],
-        'names': src.team_all_names(tid),
-        'name_keys': list(fifa14.TEAM_NAME_STRINGS),
-        'language_names': src.language_names('team', tid),
-        'ratings': {'attack': row.get('attackrating'), 'midfield': row.get('midfieldrating'),
-                    'defense': row.get('defenserating')},
-        'league_rows': _with_basket('leagues', [idx.leagues[lid] for lid in src.team_leagues.get(tid, [])
-                                                if lid in idx.leagues]),
-        'colors': [[row.get(f'teamcolor{i}r'), row.get(f'teamcolor{i}g'), row.get(f'teamcolor{i}b')] for i in (1, 2, 3)],
-        'leagues': [{'id': lid, 'name': idx.leagues[lid]['name']} for lid in src.team_leagues.get(tid, [])
-                    if lid in idx.leagues],
-        'crest_where': src.files.where(src.crest_path(tid)) if src.crest_path(tid) else None,
-        'crest_no_background': bool(picked and picked['crest_no_background']),
-        'kits': kits,
-        'crowd': _crowd_info(src, tid),
-        'roster': roster,
-        'captain': player_ref(row.get('captainid')),
-        'takers': {k: player_ref(row.get(col)) for k, col in fifa14.TAKERS.items()},
-        'formation': src.formation(tid),
-        'club': {k: row.get(k) for k in fifa14.CLUB if k in row},
-        'rival': {'id': row['rivalteam'], 'name': idx.teams[row['rivalteam']]['name']}
-        if row.get('rivalteam') in idx.teams else None,
-        'tactics': {k: row.get(k) for k in fifa14.TACTICS if k in row},
-        'stadiums': [x for x in (idx.stadium(sid) for sid in src.team_stadiums.get(tid, [])) if x],
-        'stadium_custom_name': src.stadium_custom_names.get(tid),
-        # the Others tab
-        'adboards': [views.asset_name(b) for b in src.team_adboards(tid)],
-        'ball': _equipment_ref(idx, 'balls', t.ball_code(tid)),
-        'chants': [{'id': chant.id, 'name': chant.name, 'sample_id': chant.sample_id,
-                    'groups': list(dict.fromkeys(use.group for use in chant.uses)),
-                    'state': t.state(f'chant:{tid}:{chant.id}')}
-                   for chant in src.team_chants(tid).values()],
-        'chant_preview': chant_preview.decoder() is not None,
-        # the team's parts in the basket (the selection tree's nodes): full | none, or None = the team has none
-        'basket_parts': {p: t.state(f'{p}:{tid}') if p in t.team_parts(tid) else None for p in tree.TEAM_PARTS},
-        'raw': _raw(row),
-    }
+    return kits
 
 
 @app.get('/api/teams/{tid}/chants/{chant_id}/audio')
@@ -723,48 +376,12 @@ def chant_audio(tid: int, chant_id: str):
 
 @app.get('/api/players/{pid}')
 def player_detail(pid: int):
-    src, idx = ready()
-    if pid not in idx.players:
-        raise ApiError(404, 'not_found')
-    row = src.players[pid]
-    face = src.face_paths(pid)
-    base = _with_basket('players', [idx.players[pid]])[0]
-    t = tree.Tree(basket.data, src)
-    gear = {kind: t.gear_code(kind, pid) for kind in tree.PLAYER_PARTS}
-    return {
-        **base,
-        # the Accessories tab: the boot and goalkeeper glove he wears, each with whether it goes in the package (the
-        # player's parts in the selection tree: full | none, or None = he has none)
-        'boot': _equipment_ref(idx, 'boots', gear['boot']),
-        'glove': _equipment_ref(idx, 'gloves', gear['glove']),
-        # the generic eyes, hair and beard the game shows on him (None: his face has its own, or none)
-        **{k: _equipment_ref(idx, tree.PART_LIST[k], gear[k]) for k in looks.PLAYER_KINDS},
-        'basket_parts': {k: t.state(base['basket_key'].replace('player:', f'{k}:', 1)) if gear[k] else None
-                         for k in tree.PLAYER_PARTS},
-        'names': src.player_names(pid),
-        'weight': row.get('weight'),
-        'preferred_foot': {1: 'right', 2: 'left'}.get(row.get('preferredfoot')),
-        'positions': [{'code': p, 'name': fifa14.position_name(p)}
-                      for p in (row.get(f'preferredposition{i}') for i in range(1, 5)) if isinstance(p, int) and p >= 0],
-        'attributes': {name: row[col] for col, name in fifa14.ATTRIBUTES.items() if col in row},
-        'appearance': {col: row[col] for col in fifa14.APPEARANCE if col in row},
-        'traits': fifa14.traits_of(row),
-        'all_traits': list(fifa14.TRAITS),
-        'accessories': {col: row[col] for col in fifa14.ACCESSORIES if col in row},
-        'accessory_places': fifa14.accessories_by_place(row),
-        'animations': {col: row[col] for col in fifa14.ANIMATIONS if col in row},
-        'career': {'contract_until': row.get('contractvaliduntil'), 'joined': fifa14.to_date(row.get('playerjointeamdate')),
-                   'retiring': row.get('isretiring')},
-        'teams': [{'id': ln['teamid'], 'name': idx.teams[ln['teamid']]['name'] if ln['teamid'] in idx.teams else None,
-                   'jersey_number': ln.get('jerseynumber'), 'position': ln.get('position'),
-                   'position_name': fifa14.position_name(ln.get('position')),
-                   'picked': pid in (basket.data['teams'].get(str(ln['teamid'])) or {}).get('players', [])}
-                  for ln in src.player_links.get(pid, [])],
-        'standalone': pid in basket.data['players'],
-        'face_files': [{'path': p, 'kind': k, 'where': src.files.where(p)} for p, k in (face or {}).items()],
-        'photo_where': src.files.where(src.photo_path(pid)) if src.photo_path(pid) else None,
-        'raw': _raw(row),
-    }
+    src, _ = ready()
+    out = _found(details.player(source.tables, basket.file(), pid))
+    photo = src.photo_path(pid)
+    return {**out, 'face_files': [{'path': p, 'kind': k, 'where': src.files.where(p)}
+                                  for p, k in (src.face_paths(pid) or {}).items()],
+            'photo_where': src.files.where(photo) if photo else None}
 
 
 # ---- pictures -----------------------------------------------------------------------------------------------------
@@ -1198,48 +815,19 @@ def basket_op(body: BasketOp):
 
 @app.get('/api/basket')
 def basket_view():
-    """The basket with names (items the loaded game does not have are listed as missing)."""
-    d = basket.data
-    idx = source.index if source.state == 'ready' else None
-
-    def name(table, i):
-        return table[i]['name'] if idx and i in table else None
-    nations = [{'id': i, 'name': name(idx.nations, i) if idx else None} for i in d['nations']]
-    leagues = [{'id': i, 'name': name(idx.leagues, i) if idx else None} for i in d['leagues']]
-    teams = []
-    for k, v in d['teams'].items():
-        tid = int(k)
-        teams.append({'id': tid, 'name': name(idx.teams, tid) if idx else None, 'players': len(v['players']),
-                      'roster': idx.teams[tid]['player_count'] if idx and tid in idx.teams else None,
-                      'crest_no_background': v['crest_no_background']})
-    players = [{'id': i, 'name': name(idx.players, i) if idx else None} for i in d['players']]
-    stadiums = [{'id': i, 'name': name(idx.stadiums, i) if idx else None} for i in d['stadiums']]
-    adboards = [{'id': i, 'name': i if idx and i in idx.adboards else None} for i in d['adboards']]
-    formations = [{'id': i, 'name': name(idx.formations, i) if idx else None} for i in d['formations']]
-    # boots, gloves, balls: found = the loaded game has it; name = the game's name of it (None = has none)
-    gear = {kind: [{'id': i, 'found': bool(idx and i in idx.equipment[kind]),
-                    'name': idx.equipment[kind][i]['name'] if idx and i in idx.equipment[kind] else None}
-                   for i in d[kind]] for kind in views.EQUIPMENT_KIND}
-    return {'nations': nations, 'leagues': leagues, 'teams': teams, 'stadiums': stadiums, 'players': players,
-            'adboards': adboards, 'formations': formations, **gear, 'form': d['form'], 'counts': basket_counts()}
+    """The basket with names (items the loaded game does not have are listed as missing): one query."""
+    return queries.basket_view(source.tables if source.state == 'ready' else None, basket.file())
 
 
 @app.get('/api/tree')
 def tree_view(key: str = 'root', inside: bool = False):
     """One node of the selection tree and the nodes right inside it (inside: also how many leagues, teams and
     players of it go)."""
-    src, idx = ready()
-    t = tree.Tree(basket.data, src)
+    ready()
     try:
-        node = tree.node_view(t, idx, key, with_inside=inside)
-        children = [tree.node_view(t, idx, k) for k in t.children(key)]
-        kind, ids = tree.parse(key)
-        if kind == 'team' and (f := tree.formation_view(t, ids[0])) is not None:
-            parts = sum(1 for c in children if c['kind'] in tree.TEAM_PARTS)
-            children.insert(parts, f)  # after the stadium, ball and boards, before the chants and the roster
+        return queries.tree_view(source.tables, basket.file(), key, inside)
     except ValueError:
         raise ApiError(400, 'bad_request', key)
-    return {'node': node, 'children': children}
 
 
 # ---- saved selections ---------------------------------------------------------------------------------------------

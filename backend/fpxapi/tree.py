@@ -25,6 +25,9 @@ goes with its owner.
 
 States: full = the item and everything inside; only = the item without anything inside; part = some of it;
 none = nothing of it.
+
+The lists and the tree on the screen say the same with SQL (queries.py: _states, tree_view); the class here is for the
+clicks and the details. A test compares the two on every node.
 """
 from fpx import fifa14, looks
 
@@ -80,7 +83,6 @@ class Tree:
         self.d = data
         self.src = src
         self._states: dict[str, str] = {}
-        self._wearers: dict[tuple[str, int], set[int]] | None = None
         self._looks: dict[int, dict[str, int]] = {}
 
     # -- the basket
@@ -226,36 +228,6 @@ class Tree:
         self._states[key] = out
         return out
 
-    def inside(self, key: str) -> dict[str, int]:
-        """How many leagues, teams and players go inside the item (for the "added with ..." notice)."""
-        out = {'leagues': 0, 'teams': 0, 'players': 0}
-        names = {'league': 'leagues', 'team': 'teams', 'player': 'players'}
-
-        def walk(k):
-            for child in self.children(k):
-                if self.state(child) == 'none':
-                    continue
-                kind = parse(child)[0]
-                if kind in names and self.self_on(child):
-                    out[names[kind]] += 1
-                if kind in ('nation', 'league', 'team', 'group'):
-                    walk(child)
-        walk(key)
-        return out
-
-    def wearers(self, kind: str, code: int) -> set[int]:
-        """The players of the basket whose boot (or glove) of that code goes."""
-        if self._wearers is None:
-            self._wearers = {}
-            contexts = [(0, pid) for pid in self.d['players']] + \
-                [(int(t), pid) for t, v in self.d['teams'].items() for pid in v['players']]
-            for tid, pid in contexts:
-                for k in PLAYER_PARTS:
-                    c = self.gear_code(k, pid)
-                    if c and k not in self.off(f'player:{pid}'):
-                        self._wearers.setdefault((k, c), set()).add(pid)
-        return self._wearers.get((kind, code), set())
-
 
 # ---- changing -----------------------------------------------------------------------------------------------------
 
@@ -398,134 +370,3 @@ def set_node(d: dict, src: fifa14.Fifa14Source, key: str, mode: str) -> None:
 def board_name(path: str) -> str:
     """The file name (without .rx3) of a board path; a board picked on its own is already one."""
     return path if '/' not in path else path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
-
-
-def with_owners(d: dict, src: fifa14.Fifa14Source) -> dict[str, dict]:
-    """The stadiums, board files, boots, gloves, balls, generic eyes, hair and beards and kit fonts that go as a part
-    of something else of the basket, by list: {stadiums: {id: [owner key]}, adboards: {file name: [...]},
-    <GEAR_LISTS>: {code: [...]}}. Owner keys: team:<id>, league:<id>, player:<id>. A part left out (the basket's
-    `off`) does not count. The fonts are the ones the kits' rows name."""
-    off = d.get('off', {})
-    out: dict[str, dict] = {lst: {} for lst in OWNED_LISTS}
-
-    def add(lst, item, owner):
-        owners = out[lst].setdefault(item, [])
-        if owner not in owners:
-            owners.append(owner)
-    players = list(d['players'])
-    for k, team in d['teams'].items():
-        tid = int(k)
-        players += [p for p in team['players'] if p not in players]
-        parts_off = off.get(f'team:{tid}', [])
-        if 'stadium' not in parts_off:
-            for sid in src.team_stadiums.get(tid, []):
-                add('stadiums', sid, f'team:{tid}')
-        if 'adboards' not in parts_off:
-            for b in src.team_adboards(tid):
-                add('adboards', board_name(b['path']), f'team:{tid}')
-        ball = (src.teams.get(tid) or {}).get('balltype')
-        if 'ball' not in parts_off and isinstance(ball, int) and ball > 0:
-            add('balls', ball, f'team:{tid}')
-        if 'fonts' not in parts_off:
-            for kind, fonts in looks.team_fonts(src, tid).items():
-                for font in fonts:
-                    add(FONT_LIST[kind], font, f'team:{tid}')
-    for lid in d['leagues']:
-        if 'adboards' not in off.get(f'league:{lid}', []):
-            for b in src.league_adboards(lid):
-                add('adboards', board_name(b['path']), f'league:{lid}')
-    for pid in players:
-        row = src.players.get(pid) or {}
-        for kind in GEAR_PARTS:
-            code = row.get(GEAR_COLUMN[kind])
-            if isinstance(code, int) and code > 0 and kind not in off.get(f'player:{pid}', []):
-                add(PART_LIST[kind], code, f'player:{pid}')
-        for kind, code in looks.player_parts(src, pid).items():
-            if kind not in off.get(f'player:{pid}', []):
-                add(PART_LIST[kind], code, f'player:{pid}')
-    return out
-
-
-def package_counts(d: dict, src: fifa14.Fifa14Source, idx) -> dict[str, int]:
-    """How many stadiums, board files, boots, gloves, balls, generic eyes, hair and beards and kit fonts the package
-    takes (the same rules as the package: the ones picked on their own plus the parts of the teams, leagues and
-    players that are not left out; an item counts only when the game has its files)."""
-    owned = with_owners(d, src)
-    stadiums = set(d['stadiums']) | set(owned['stadiums'])
-    names = {board_name(b) for b in d['adboards']} | set(owned['adboards'])
-    gear = {lst: set(d[lst]) | set(owned[lst]) for lst in GEAR_LISTS}
-    return {'stadiums': len(stadiums), 'adboards': len(names),
-            **{lst: len({c for c in codes if c in idx.equipment[lst]}) for lst, codes in gear.items()}}
-
-
-# ---- what the screens show ----------------------------------------------------------------------------------------
-
-def formation_view(tree: Tree, tid: int) -> dict | None:
-    """The row of a team's formation in the tree: always on with the team and locked (the lineup positions of the
-    team are slots of it, so the team never goes without it)."""
-    f = tree.src.formation(tid)
-    if f is None:
-        return None
-    return {'key': f'teamformation:{tid}', 'kind': 'teamformation', 'id': f['id'], 'name': f['name'], 'detail': None,
-            'code': None, 'state': 'full' if tree.team(tid) is not None else 'none', 'count': None, 'shared': 0,
-            'locked': True}
-
-
-def node_view(tree: Tree, idx, key: str, with_inside: bool = False) -> dict:
-    """One row of the tree: {key, kind, id, name, detail, code, state, count: {on, total} | None, shared}."""
-    kind, ids = parse(key)
-    src = tree.src
-    kids = tree.children(key)
-    out = {'key': key, 'kind': kind, 'id': ids[-1] if ids else None, 'name': None, 'detail': None, 'code': None,
-           'state': tree.state(key), 'count': None, 'shared': 0}
-    if kids:
-        out['count'] = {'on': sum(tree.state(k) != 'none' for k in kids), 'total': len(kids)}
-
-    def name(table, i):
-        return table[i]['name'] if i in table else f'#{i}'
-    if kind == 'nation':
-        out['name'] = name(idx.nations, ids[0])
-    elif kind == 'league':
-        out['name'] = name(idx.leagues, ids[0])
-        out['detail'] = idx.leagues[ids[0]]['country'] if ids[0] in idx.leagues else None
-    elif kind == 'team':
-        out['name'] = name(idx.teams, ids[0])
-    elif kind == 'player':
-        out['name'] = name(idx.players, ids[1])
-        row = idx.players.get(ids[1])
-        out['detail'] = row['position'] if row else None
-    elif kind == 'stadium':
-        out['name'] = ', '.join(src.stadium_display_name(s) or f'#{s}' for s in src.team_stadiums.get(ids[0], []))
-    elif kind == 'onestadium':
-        out['name'] = name(idx.stadiums, ids[0])
-    elif kind == 'oneformation':
-        out['name'] = name(idx.formations, ids[0])
-    elif kind == 'ball':
-        code = tree.ball_code(ids[0])
-        out['code'] = code
-        out['name'] = (idx.equipment['balls'].get(code) or {}).get('name')
-    elif kind == 'adboards':
-        out['count_files'] = len(src.team_adboards(ids[0]))
-    elif kind == 'leagueboards':
-        out['count_files'] = len(src.league_adboards(ids[0]))
-    elif kind == 'fonts':
-        out['count_files'] = sum(len(f) for f in looks.team_fonts(src, ids[0]).values())
-    elif kind == 'chant':
-        if chant := src.team_chants(ids[0]).get(ids[1]):
-            out['name'] = chant.name
-            out['code'] = chant.sample_id
-    elif kind in PLAYER_PARTS:
-        code = tree.gear_code(kind, ids[1])
-        out['code'] = code
-        out['name'] = (idx.equipment[PART_LIST[kind]].get(code) or {}).get('name')
-        out['shared'] = len(tree.wearers(kind, code) - {ids[1]})  # other players of the basket that take it
-    elif kind == 'gear':
-        out['code'] = ids[1]
-        out['name'] = (idx.equipment[ids[0]].get(ids[1]) or {}).get('name')
-    elif kind == 'adboard':
-        out['name'] = ids[0]
-    elif kind == 'group':
-        out['name'] = ids[0]
-    if with_inside:
-        out['inside'] = tree.inside(key)
-    return out

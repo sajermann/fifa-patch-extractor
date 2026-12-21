@@ -1,20 +1,27 @@
 """What the backend keeps while it runs: the loaded game (read in a background thread), the export basket, the saved
 selections and the export jobs."""
+import copy
 import datetime
 import json
 import logging
 import os
 import shutil
+import sqlite3
+import sys
 import threading
 import time
 import uuid
 
 from fpx import fifa14, package
 
-from . import settings, tree
+from . import basket_store, game_store, settings, tree
 from .views import EQUIPMENT_KIND as EQUIPMENT_LISTS, Index
 
 log = logging.getLogger('fpxapi')
+
+# a query lets the other threads run at every row it reads, and with Python's usual 5 ms a turn the lists took seconds
+# while the slow reads of a game that has just opened (SourceHolder._slow_reads) were going on
+sys.setswitchinterval(0.0005)
 
 
 def _now() -> str:
@@ -42,7 +49,8 @@ def _read_json(path: str):
 class SourceHolder:
     """The game being browsed. Loading runs in a thread; `status()` tells the interface where it is."""
 
-    def __init__(self):
+    def __init__(self, folder: str):
+        self.folder = folder  # where the open game's tables go (game_store)
         self.lock = threading.Lock()
         self.src: fifa14.Fifa14Source | None = None
         self.index: Index | None = None
@@ -51,6 +59,7 @@ class SourceHolder:
         self.error: str | None = None
         self.loaded_at: float | None = None
         self.token = ''  # changes on every load (image URLs carry it, so the browser never mixes two games)
+        self.tables: str | None = None  # the open game's file
 
     def load(self, path: str, language: str) -> None:
         with self.lock:
@@ -64,6 +73,8 @@ class SourceHolder:
         try:
             src = fifa14.Fifa14Source(path, language)
             index = Index(src)
+            token = uuid.uuid4().hex[:8]
+            tables = self._write(src, index, token)
         except fifa14.SourceError as e:
             with self.lock:
                 self.state, self.error = 'error', str(e)
@@ -76,16 +87,30 @@ class SourceHolder:
         with self.lock:
             self.src, self.index, self.state = src, index, 'ready'
             self.loaded_at = time.time()
-            self.token = uuid.uuid4().hex[:8]
+            self.token, self.tables = token, tables
         log.info('loaded %s in %.1f s', path, time.time() - started)
-        # the names in every language (the Names tabs): slow to read, so in the background before anyone asks
-        threading.Thread(target=self._language_names, args=(src,), daemon=True).start()
+        # the fonts' colors and the names in every language (the Names tabs): slow to read, so in the background
+        threading.Thread(target=self._slow_reads, args=(src, index, tables), daemon=True).start()
 
-    @staticmethod
-    def _language_names(src: fifa14.Fifa14Source) -> None:
+    def _write(self, src: fifa14.Fifa14Source, index: Index, token: str) -> str:
+        """Writes the game's tables (the lists read them: without them the game does not open)."""
+        started = time.time()
+        path = os.path.join(self.folder, f'{token}.sqlite')
+        game_store.build(path, src, index)
+        game_store.forget_others(path)
+        log.info('tables of the game written in %.1f s', time.time() - started)
+        return path
+
+    def _slow_reads(self, src: fifa14.Fifa14Source, index: Index, tables: str) -> None:
         started = time.time()
         try:
+            game_store.add_font_colors(tables, index)
+        except Exception:  # noqa: BLE001 - the fonts list reads the ones it shows
+            log.exception('reading the colors of the number fonts failed')
+        try:
             src.load_language_names()
+            if self.tables == tables:  # another game may have opened meanwhile
+                game_store.add_names(tables, src)
         except Exception:  # noqa: BLE001 - a screen that needs them reads them again (and fails there)
             log.exception('reading the names in every language failed')
             return
@@ -125,13 +150,45 @@ def empty_basket() -> dict:
 
 
 class Basket:
-    def __init__(self, path: str):
-        self.path = path
-        self.lock = threading.Lock()
-        self.data = self._load()
+    """The basket (`data`, as empty_basket describes), saved in the tables of basket_store after every change.
+    `old_path`: the JSON file older versions kept it in, converted once and then kept as <name>.bak."""
 
-    def _load(self) -> dict:
-        data = _read_json(self.path)
+    def __init__(self, path: str, old_path: str | None = None):
+        self.path = path
+        self.old_path = old_path
+        self.lock = threading.Lock()
+        self.saved: basket_store.Rows | None = None  # the rows the file has (None = not known: all are written)
+        self.data = self._open()
+
+    def _open(self) -> dict:
+        if os.path.isfile(self.path):
+            try:
+                return self._read()
+            except sqlite3.OperationalError:  # in use or out of reach, not damaged: never start over because of it
+                raise
+            except (sqlite3.DatabaseError, ValueError):
+                log.exception('%s is damaged: kept as .damaged, the basket starts empty', self.path)
+                os.replace(self.path, self.path + '.damaged')
+                return empty_basket()
+        old = _read_json(self.old_path) if self.old_path else None
+        if not isinstance(old, dict):
+            if self.old_path and os.path.isfile(self.old_path):
+                log.warning('%s could not be read: left as it is, the basket starts empty', self.old_path)
+            return empty_basket()
+        self.data = self._clean(old)
+        try:
+            self.save()
+            log.info('basket converted from %s', self.old_path)
+        except (OSError, sqlite3.Error):  # the JSON file stays; the next change tries again and shows the error
+            log.exception('the basket could not be converted from %s', self.old_path)
+        return self.data
+
+    def _read(self) -> dict:
+        return self._clean(basket_store.read(self.path))
+
+    @staticmethod
+    def _clean(data) -> dict:
+        """A basket with everything this version has and only what it understands."""
         out = empty_basket()
         if isinstance(data, dict):
             out['nations'] = [i for i in data.get('nations', []) if isinstance(i, int)]  # missing in older baskets
@@ -166,19 +223,52 @@ class Basket:
         return out
 
     def save(self) -> None:
-        _write_json(self.path, self.data)
+        rows = basket_store.rows_of(self.data)
+        if not os.path.isfile(self.path):
+            basket_store.create(self.path, rows)
+            self._retire_old()
+        else:
+            basket_store.update(self.path, rows, self.saved)
+        self.saved = rows
+
+    def file(self) -> str:
+        """The path of the basket's tables, written first when there is none yet (an empty basket never changed, or an
+        older one that could not be converted)."""
+        if not os.path.isfile(self.path):
+            with self.lock:
+                if not os.path.isfile(self.path):
+                    self.save()
+        return self.path
+
+    def _retire_old(self) -> None:
+        if self.old_path and os.path.isfile(self.old_path) and _read_json(self.old_path) is not None:
+            try:
+                os.replace(self.old_path, self.old_path + '.bak')
+            except OSError:  # it is not read again anyway: the tables are there
+                log.warning('%s could not be renamed', self.old_path, exc_info=True)
 
     def replace(self, data: dict) -> None:
         with self.lock:
-            _write_json(self.path, data)
-            self.data = self._load()
+            before, self.data = self.data, self._clean(data)
+            try:
+                self.save()
+            except BaseException:
+                self.data = before
+                raise
 
     # ---- operations (src: the loaded game, for "a league = its teams", "a team = its roster") ----
 
     def apply(self, op: str, src: fifa14.Fifa14Source | None, args: dict) -> None:
         with self.lock:
-            getattr(self, f'_op_{op}')(src, **args)
-            self.save()
+            before = copy.deepcopy(self.data)
+            try:
+                getattr(self, f'_op_{op}')(src, **args)
+                self.save()
+            except BaseException as e:  # half an operation is none
+                self.data = before
+                if isinstance(e, (sqlite3.InterfaceError, sqlite3.ProgrammingError, OverflowError)):
+                    raise ValueError(str(e)) from e  # an id no table can hold
+                raise
 
     def _need(self, src):
         if src is None:

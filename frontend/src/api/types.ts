@@ -377,7 +377,6 @@ export interface TeamDetail extends TeamRow {
   leagues: Ref[]
   crest_where: string | null
   crest_no_background: boolean
-  kits: KitInfo[]
   /** the crowd's files of the team: how many big flags and whether it has its own banner */
   crowd: CrowdInfo
   roster: RosterRow[]

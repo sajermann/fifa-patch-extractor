@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import os
 import zipfile
 
@@ -58,7 +59,9 @@ def test_lists_page_filter_sort(client):
 def test_details(client):
     t = client.get(f'/api/teams/{fakegame.TEAM}').json()
     assert t['names']['abbr3'] == 'TAT' and len(t['roster']) == 16 and t['captain']['id'] == fakegame.STAR
-    assert [k['role'] for k in t['kits']] == ['home', 'away', 'goalkeeper']
+    assert 'kits' not in t  # their own request: only the Kits tab asks
+    kits = client.get(f'/api/teams/{fakegame.TEAM}/kits').json()
+    assert [k['role'] for k in kits] == ['home', 'away', 'goalkeeper']
     assert t['formation']['name'] == '4-4-2' and len(t['formation']['positions']) == 11
     assert t['club'] == {} and t['rival'] is None  # the fake teams have no club columns
     assert t['ball'] == {'code': fakegame.GAME_BALL, 'name': 'L01', 'found': True}
@@ -257,6 +260,8 @@ def test_selected_chant_survives_saved_selection_and_exports_on_its_own(client, 
     first = Chant('example-00000020', 'First recording', 21, source_path, 32, [use])
     second = Chant('example-00000040', 'Second recording', 22, source_path, 64, [use])
     monkeypatch.setattr(main.source.src, '_chant_catalog', {tid: {c.id: c for c in (first, second)}}, raising=False)
+    wait(lambda: sqlite3.connect(main.source.tables).execute("SELECT 1 FROM meta WHERE key = 'names'").fetchone())
+    main.source.tables = main.source._write(main.source.src, main.source.index, 'chants')
     monkeypatch.setattr(main.package.chants, 'read_sps', lambda files, chant: bytes([chant.sample_id]))
 
     key = f'chant:{tid}:{second.id}'
@@ -474,7 +479,7 @@ def test_selection_tree(client):
 
     # the whole tree: the two countries
     root = node('root')
-    assert [c['key'] for c in root['children']] == ['nation:54', 'nation:52']
+    assert [c['key'] for c in root['children']] == ['nation:52', 'nation:54']
 
     job = client.post('/api/export').json()
     wait(lambda: client.get(f'/api/export/{job["id"]}').json()['state'] != 'running')
@@ -496,7 +501,7 @@ def test_old_basket_switches(tmp_path):
     path = tmp_path / 'basket.json'
     path.write_text(json.dumps({'leagues': [9001], 'teams': {'7001': {'players': [8001]}},
                                 'form': {'include_stadiums': False, 'include_equipment': False}}))
-    b = Basket(str(path))
+    b = Basket(str(tmp_path / 'basket.sqlite'), str(path))
     assert b.data['off'] == {'team:7001': ['stadium', 'ball'], 'player:8001': ['boot', 'glove']}
     assert b.data['form']['include_stadiums'] is True and b.data['form']['include_adboards'] is True
     sel = b.selection()
