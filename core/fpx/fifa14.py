@@ -8,7 +8,7 @@ import re
 import threading
 from functools import cached_property
 
-from . import chants, chunk, rendercdb, t3db
+from . import attribdb, chants, chunk, rendercdb, t3db
 from .gamefs import DATABASE, GameFiles
 
 GAME = 'fifa14'
@@ -546,6 +546,18 @@ class Fifa14Source:
     def stadium_lighting(self, sid: int) -> dict[str, dict[str, list]]:
         """{time of day: {field: values}} of the game's light and sky settings of the stadium ({} = it has none)."""
         return self._stadium_lighting.get(sid, {})
+
+    @cached_property
+    def _stadium_technical_areas(self) -> dict[int, dict[str, list[float]]]:
+        try:
+            return attribdb.stadium_areas(self.files.read(attribdb.VLT) or b'', self.files.read(attribdb.BIN) or b'',
+                                          self.stadiums)
+        except (attribdb.AttribDbError, chunk.ChunkError):
+            return {}  # a game without the file, or with a damaged one: no areas from it
+
+    def stadium_technical_areas(self, sid: int) -> dict[str, list[float]]:
+        """{area: [x1, y1, x2, y2]} where the coaches stand (attribdb.AREAS; {} = the game's default ones)."""
+        return self._stadium_technical_areas.get(sid, {})
 
     @cached_property
     def _stadium_pictures(self) -> dict[str, dict[int, dict[int, str]]]:

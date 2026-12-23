@@ -174,6 +174,7 @@ def test_team_stadium(src):
                                      {'time_of_day': 3, 'rain': True, 'snow': False}]
     assert stadium['raw']['stadiums'][0]['name'] == 'Test Ground'
     assert stadium['lighting'] is None  # the fake game has no rendering settings
+    assert stadium['technical_areas'] is None  # nor an attribute database
     assert pkg.manifest['includes_stadiums'] is True and pkg.warnings == []
 
     without = package.build(src, Selection(teams={fakegame.TEAM: TeamPick([fakegame.STAR])}),
@@ -185,6 +186,40 @@ def test_team_stadium(src):
     stadium, = alone.manifest['stadiums']  # picked on its own: goes even with the team stadiums off
     assert stadium['source_id'] == fakegame.STADIUM and alone.manifest['teams'] == []
     assert {n['source_id'] for n in alone.manifest['nations']} == {54}  # its country
+
+
+def test_stadium_technical_areas(tmp_path):
+    """Where the coaches stand: the four rectangles of the stadium's collection in the attribute database."""
+    import struct
+
+    from fpx import attribdb
+
+    def chunk_of(tag, body):
+        body += bytes(-(8 + len(body)) % 16)
+        return tag[::-1] + struct.pack('<I', 8 + len(body)) + body
+    areas = {a: [float(100 * i + n) for n in range(4)] for i, a in enumerate(attribdb.AREAS)}
+    at = 0x18  # the collection, after Vers
+    collection = struct.pack('<QQQIIIHHQ', attribdb.hash64(f'stadium_{fakegame.STADIUM}'), 0, 0, 4, 0, 4, 1, 2, 0) + bytes(16)
+    pointers = b''
+    for i, name in enumerate(attribdb.AREAS.values()):
+        collection += struct.pack('<QQ', name, 0)
+        pointers += struct.pack('<IHHII', at + 0x48 + 16 * i, 3, 1, 16 * i, 0)
+    key = attribdb.hash64(f'presentation/stadium_{fakegame.STADIUM}')
+    exports = struct.pack('<IIQQII', 1, 0, key, attribdb.hash64(attribdb.COLLECTION_TYPE), len(collection), at)
+    vlt = (chunk_of(b'Vers', bytes(8)) + chunk_of(b'DatN', collection) + chunk_of(b'ExpN', exports)
+           + chunk_of(b'PtrN', pointers + bytes(24)))
+    game = fakegame.build(str(tmp_path / 'game'))
+    os.makedirs(os.path.join(game, 'Game', 'data', 'attribdb2'))
+    for path, data in ((attribdb.VLT, vlt), (attribdb.BIN, b''.join(struct.pack('<4f', *r) for r in areas.values()))):
+        with open(os.path.join(game, 'Game', *path.split('/')), 'wb') as f:
+            f.write(data)
+    pkg = package.build(Fifa14Source(game), Selection(stadiums=[fakegame.STADIUM]), Options())
+    stadium, = pkg.manifest['stadiums']
+    assert json.loads(pkg.files[stadium['technical_areas']]) == areas
+    with open(os.path.join(game, 'Game', *attribdb.VLT.split('/')), 'wb') as f:
+        f.write(vlt[:-4])  # damaged: the stadium goes without them
+    pkg = package.build(Fifa14Source(game), Selection(stadiums=[fakegame.STADIUM]), Options())
+    assert pkg.manifest['stadiums'][0]['technical_areas'] is None
 
 
 def test_stadium_lighting(tmp_path):

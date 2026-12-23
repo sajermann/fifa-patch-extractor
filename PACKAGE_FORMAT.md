@@ -21,6 +21,7 @@ players/<id>/photo.png             player photo, decoded
 nations/<id>/flag.png              flag, decoded
 stadiums/<id>/picture-<n>.png      stadium picture of the menus, decoded (n = the game's picture variant)
 stadiums/<id>/lighting.json        light and sky settings of the stadium, by time of day
+stadiums/<id>/technical_areas.json  where the coaches stand in the stadium
 stadiums/<id>/dressings/<tournament>.png  dressings of the stadium, decoded
 adboards/<file name>.png           advertising board picked on its own, decoded
 balls/<id>/picture.png             the ball's picture of the match settings, decoded
@@ -175,6 +176,7 @@ The stadiums of the exported teams (when the export asked for them; a stadium sh
 | `files` | `{game path: zip path}` of the scene: model, textures, the variants some patches add per home team (`specificstadium_*`), crowd placement, the glares of the floodlights (`fx/glares_*`; the `.lnx` is a text that names its effect `glares_<id>_<n>`) and the light beams (`volumefx_*`, only some stadiums) |
 | `dressings[]` | `{image, source_path, original?, tournament}`: the dressing files a patch's stadium script names after the stadium, for any team (`specifictournament_0_<tournament>_<stadium>.rx3`; `tournament` null = any): the picture of the stadium's "tournament" part (banners on the stands), one texture in the layout of the game's `tournament_<competition>_0.rx3` (1024x512 in the game). Empty in the clean game |
 | `lighting` | zip path of the stadium's light and sky settings, or null when the source has none: `{time of day: {field: values}}` with the fields of the record `stadiumdb/stad_<id>_<time of day>` of `data/rendering.cdb` (or `data/rendering_patch.cdb`, which goes over it): `weather_<dry, overcast, rain, snow>` = the light set, `env_*` = groups of four numbers with the sky |
+| `technical_areas` | zip path of the areas of the stadium's coaches, or null when the source has none for it (the game then uses its default ones): `{home, away, warmup_home, warmup_away}`, each `[x1, y1, x2, y2]` in cm: x along the sideline from the middle of the pitch, y across it from its center (the sideline is at -3400, or 3400 on the other side). From `data/attribdb2/attribdb.vlt` and `.bin` |
 | `raw` | rows with this `stadiumid` (`stadiums`, `teamstadiumlinks`, `audiostadium`; not fixtures or saves) |
 
 ### Adboard

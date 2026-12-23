@@ -853,6 +853,10 @@ class _Builder:
         if lighting:
             lighting_file = f'stadiums/{sid}/lighting.json'
             self.files[lighting_file] = json.dumps(lighting, indent=1, sort_keys=True).encode()
+        areas = self.src.stadium_technical_areas(sid)
+        if areas:
+            areas_file = f'stadiums/{sid}/technical_areas.json'
+            self.files[areas_file] = json.dumps(areas, indent=1).encode()
         return {
             'source_id': sid,
             'names': self.src.stadium_all_names(sid),
@@ -866,6 +870,7 @@ class _Builder:
             'pictures': pictures,
             'files': files,
             'lighting': lighting_file if lighting else None,
+            'technical_areas': areas_file if areas else None,
             'dressings': self._dressings(self.src.stadium_dressings(sid), f'stadiums/{sid}', f'stadium {sid} dressing',
                                          ('tournament',)),
             'raw': self.src.related_rows('stadiumid', sid, skip=STADIUM_RAW_SKIP),
