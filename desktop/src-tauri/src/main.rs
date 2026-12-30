@@ -2,6 +2,8 @@
 // free local port and shows it in a window. Development stays web-only (start.bat); this is only for packaging.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod window_state;
+
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -14,17 +16,17 @@ use std::time::{Duration, Instant};
 
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, RunEvent, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
+use window_state::WindowStateFile;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const BACKEND_START_TIMEOUT: Duration = Duration::from_secs(120);
 
 struct Backend(Mutex<Option<Child>>);
 
-/// `data\` next to the executable, installed or portable (the installer puts the app in
-/// %LOCALAPPDATA%\FIFA Patch Extractor; the uninstaller offers to delete this folder). If the app folder is not
-/// writable (e.g. installed under Program Files), %LOCALAPPDATA%\FIFA Patch Extractor\data instead.
+/// `data\` next to the executable. If the app folder is not writable (e.g. unzipped under Program Files),
+/// %LOCALAPPDATA%\FIFA Patch Extractor\data instead.
 fn data_dir(app: &AppHandle) -> PathBuf {
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from));
     if let Some(dir) = exe_dir.map(|d| d.join("data")) {
@@ -175,14 +177,17 @@ fn main() {
                 Ok(child) => *handle.state::<Backend>().0.lock().unwrap() = Some(child),
                 Err(e) => eprintln!("backend did not start: {e}"),
             }
+            let window_state = WindowStateFile::new(&data_dir(&handle));
+            handle.plugin(window_state.plugin())?;
             let nav = handle.clone();
             let popup = handle.clone();
-            // hidden until the loading page has painted: no white flash while the webview starts
+            // hidden until the loading page has painted: no white flash while the webview starts, and the saved
+            // position is already in place when it shows
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title(format!("FIFA Patch Extractor {}", app.package_info().version))
                 .inner_size(1400.0, 900.0)
                 .min_inner_size(1000.0, 650.0)
-                .maximized(true)
+                .center()
                 .visible(false)
                 .on_page_load(|window, payload| {
                     if payload.event() == PageLoadEvent::Finished {
@@ -201,6 +206,8 @@ fn main() {
                     NewWindowResponse::Deny
                 })
                 .build()?;
+            window_state.settle(&window)?;
+            handle.manage(window_state);
             let _ = window.set_background_color(Some(background(window.theme().unwrap_or(Theme::Light))));
             open_when_ready(handle, window, port);
             Ok(())
@@ -208,12 +215,20 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building the app");
 
-    app.run(|handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(|handle, event| match event {
+        RunEvent::WindowEvent { event: WindowEvent::CloseRequested { .. }, .. } => {
+            if let Some(window) = handle.get_webview_window("main") {
+                handle.state::<WindowStateFile>().closing(&window);
+            }
+        }
+        // the plugins handle this event first: the window state file is already written
+        RunEvent::Exit => {
+            handle.state::<WindowStateFile>().finish();
             if let Some(mut child) = handle.state::<Backend>().0.lock().unwrap().take() {
                 let _ = child.kill();
                 let _ = child.wait();
             }
         }
+        _ => {}
     });
 }

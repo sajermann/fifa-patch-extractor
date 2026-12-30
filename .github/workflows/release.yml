@@ -1,5 +1,5 @@
-# Desktop app build. A tag v* (e.g. v0.1.0) creates a draft GitHub release with the installer and the portable zip;
-# running it by hand (Actions > Release > Run workflow) only uploads them as a workflow artifact.
+# Desktop app build. A tag v* (e.g. v0.1.0) creates a draft GitHub release with the portable zip;
+# running it by hand (Actions > Release > Run workflow) only uploads it as a workflow artifact.
 # The tests run first (they use a small invented game built by the tests themselves).
 name: Release
 
@@ -52,7 +52,7 @@ jobs:
           cd ../backend
           python -m pytest -q
 
-      - name: Build (interface, backend, installer, portable zip)
+      - name: Build (interface, backend, portable zip)
         run: |
           python -m pip install -r backend/requirements-build.txt
           ./desktop/build.ps1

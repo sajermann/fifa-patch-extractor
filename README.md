@@ -64,8 +64,8 @@ The format is open and documented in [PACKAGE_FORMAT.md](PACKAGE_FORMAT.md).
 
 ## Download
 
-Get the latest version on the [Releases](../../releases) page: the **installer** (`…_x64-setup.exe`) or the
-**portable** zip (unzip and run `fifa-patch-extractor.exe`). Open the app, choose the game folder and browse.
+On the [Releases](../../releases) page, download the
+**portable** zip, unzip it and run `fifa-patch-extractor.exe` (nothing to install). Choose the game folder and browse.
 
 ## Development
 
@@ -159,5 +159,5 @@ pacote fica neutro e qualquer ferramenta pode usar. O formato é aberto e está 
 ### Requisitos e download
 
 - Windows 10 ou 11 (64 bits) e a **sua** instalação do **FIFA 14 de PC**, limpa ou com patch.
-- Baixe a versão mais nova na página [Releases](../../releases): o **instalador** (`…_x64-setup.exe`) ou o zip
-  **portátil** (descompacte e abra o `fifa-patch-extractor.exe`). Abra o app, escolha a pasta do jogo e navegue.
+- Na página [Releases](../../releases), baixe o zip
+  **portátil**, descompacte e abra o `fifa-patch-extractor.exe` (não precisa instalar). Escolha a pasta do jogo e navegue.

@@ -14,10 +14,7 @@
     }
   },
   "bundle": {
-    "active": true,
-    "targets": [
-      "nsis"
-    ],
+    "active": false,
     "publisher": "Bruno Sajermann",
     "copyright": "GPL-3.0",
     "category": "Utility",
@@ -32,17 +29,6 @@
       "../../backend/dist/fpx-backend/": "backend/",
       "../../LICENSE": "LICENSE",
       "../../NOTICE": "NOTICE"
-    },
-    "windows": {
-      "nsis": {
-        "installMode": "currentUser",
-        "languages": [
-          "PortugueseBR",
-          "English"
-        ],
-        "displayLanguageSelector": false,
-        "installerHooks": "windows/hooks.nsh"
-      }
     }
   }
 }
