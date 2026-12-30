@@ -308,6 +308,13 @@ export interface StadiumInfo {
   raw: Raw
 }
 
+/** Where the coaches stand ([x1, y1, x2, y2] of home, then of away; cm) and the substitutes sit ([x1, x2, x3, z, y]);
+ * null = the stadium has none. */
+export interface StadiumSideline {
+  technical_areas: number[] | null
+  bench_seats: number[] | null
+}
+
 export interface StadiumDetail extends StadiumRow {
   detail: StadiumInfo
   name_keys: string[]

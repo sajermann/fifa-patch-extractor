@@ -168,6 +168,9 @@ def test_stadiums(client):
         assert r.status_code == 200 and r.headers['content-type'] == 'image/png'
     assert client.get(f'/api/image/dressing/{fakegame.STADIUM}/nothing').status_code == 404
     assert client.get('/api/stadiums/999').status_code == 404
+    # the fake game has no attribute database, and its scene no place for the substitutes
+    assert client.get(f'/api/stadiums/{fakegame.STADIUM}/sideline').json() == {'technical_areas': None, 'bench_seats': None}
+    assert client.get('/api/stadiums/999/sideline').status_code == 404
 
     def op(name, **args):
         return client.post('/api/basket', json={'op': name, 'args': args}).json()

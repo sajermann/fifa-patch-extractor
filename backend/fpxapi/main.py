@@ -289,6 +289,18 @@ def stadium_detail(sid: int):
     return _found(details.stadium(source.tables, basket.file(), src, sid))
 
 
+@app.get('/api/stadiums/{sid}/sideline')
+def stadium_sideline(sid: int):
+    """Where the coaches stand and the substitutes sit (null = the stadium has none). Read from the game's files: asked
+    only when their tab is opened."""
+    src, _ = ready()
+    if sid not in src.stadiums:
+        raise ApiError(404, 'not_found')
+    areas = src.stadium_technical_areas(sid)
+    return {'technical_areas': [round(v) for area in ('home', 'away') for v in areas[area]] if areas else None,
+            'bench_seats': src.stadium_bench_seats(sid)}
+
+
 @app.get('/api/leagues/{lid}')
 def league_detail(lid: int):
     src, _ = ready()

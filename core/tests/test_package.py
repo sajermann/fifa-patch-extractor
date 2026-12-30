@@ -659,3 +659,19 @@ def test_a_player_s_generic_parts_and_a_team_s_fonts_can_stay_out(tmp_path):
     assert all(k['number_font']['id'] == 1 for k in fonted)
     kits = package.build(src, Selection(teams={fakegame.TEAM: TeamPick(roster)})).manifest['teams'][0]['kits']
     assert all('file' in k['number_font'] for k in kits if 'number_font' in k)
+
+
+def test_bench_seats():
+    """Where the substitutes sit: the first three markers of each team in the scene."""
+    import struct
+
+    from fpx import bench_seats
+
+    def scene(teams):
+        found = [(f'SLC_BenchPlayer{team}_{i}', x, -4000 - i) for team, side in teams
+                 for i, x in enumerate((side * 600, side * 500, side * 700, side * 800))]
+        return fakegame._rx3([(bench_seats.NAMES, fakegame._names([(1, 'mesh'), *((bench_seats.MARKER, n) for n, *_ in found)])),
+                              *((bench_seats.MARKER, struct.pack('<I7f', 32, x, 5, z, 0, 0, 0, 0)) for _, x, z in found)])
+    assert bench_seats.read(scene([('Home', -1), ('Away', 1)])) == [-700, -600, -500, -4001, 5, 500, 600, 700, -4001, 5]
+    for nothing in (scene([('Home', -1)]), scene([]), fakegame.stadium_scene(), b'', b'S01'):
+        assert bench_seats.read(nothing) is None

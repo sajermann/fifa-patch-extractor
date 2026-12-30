@@ -10,12 +10,13 @@ import { LanguageNames } from '@/components/common/names'
 import { RowSelect, SelectAllHead, useTreeOp } from '@/components/common/selectionTree'
 import { Stadium3D, StadiumDatabase, StadiumDetails, StadiumFields } from '@/components/common/stadium'
 import { LoadingBlock } from '@/components/layout/LoadingBlock'
+import { StadiumSideline } from '@/components/common/sideline'
 import { useI18n } from '@/i18n'
 import { BackButton, usePageLabel } from '@/lib/back'
 import { useTab } from '@/lib/tabs'
 import { useBasketOp, useToken } from '@/state/queries'
 
-const TABS = ['overview', 'data', 'raw'] as const
+const TABS = ['overview', 'data', 'sideline', 'raw'] as const
 
 /** One stadium. The Overview tab is laid out as the FIFA 14 Studio's: the data and pictures on top; below, the
  * dressing over the teams that play there on the left and the 3D (always open) on the right. */
@@ -68,6 +69,7 @@ export function StadiumPage() {
         <TabsList>
           <TabsTrigger value="overview">{t('tab.overview')}</TabsTrigger>
           <TabsTrigger value="data">{t('tab.data')}</TabsTrigger>
+          <TabsTrigger value="sideline">{t('sideline.tab')}</TabsTrigger>
           <TabsTrigger value="raw">{t('tab.raw')}</TabsTrigger>
         </TabsList>
         {/* as the FIFA 14 Studio: the data and pictures on top; below, the dressing over the teams and the 3D on the right */}
@@ -142,6 +144,9 @@ export function StadiumPage() {
             <LanguageNames columns={data.name_keys} prefix="stadiumName" names={data.language_names} />
           </Section>
           <StadiumFields stadium={data.detail} />
+        </TabsContent>
+        <TabsContent value="sideline" className="min-h-0 flex-1 space-y-4 overflow-auto">
+          <StadiumSideline stadium={data.detail} />
         </TabsContent>
         <TabsContent value="raw" className="min-h-0 flex-1 overflow-auto">
           <StadiumDatabase stadium={data.detail} />
