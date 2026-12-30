@@ -50,8 +50,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   try {
     res = await fetch(url, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json' },
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'backend_unreachable', translate('apiError.backend_unreachable'))
@@ -132,7 +132,9 @@ export const api = {
 
   selections: () => get<SavedSelection[]>('/api/selections'),
   saveSelection: (name: string) => post<SavedSelection>('/api/selections', { name }),
-  loadSelection: (id: string) => post<BasketCounts>(`/api/selections/${id}/load`),
+  loadSelection: (id: string) => post<BasketCounts & { other_game: boolean }>(`/api/selections/${id}/load`),
+  /** Adds the selection of a downloaded file to the saved ones. */
+  importSelection: (file: File) => request<SavedSelection>('POST', '/api/selections/import', file),
   deleteSelection: (id: string) => request<{ ok: boolean }>('DELETE', `/api/selections/${id}`),
 
   startExport: () => post<ExportJob>('/api/export'),
@@ -146,6 +148,7 @@ export const api = {
   openExportsFolder: () => post<{ path: string }>('/api/exports/open-folder'),
 }
 
+export const selectionFileUrl = (id: string) => `/api/selections/${id}/file`
 export const exportUrl = (name: string) => `/api/exports/${encodeURIComponent(name)}`
 export const chantAudioUrl = (team: number, id: string, token: string) =>
   `/api/teams/${team}/chants/${encodeURIComponent(id)}/audio${query({ v: token })}`

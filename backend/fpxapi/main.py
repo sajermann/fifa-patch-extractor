@@ -1,9 +1,12 @@
 """HTTP API of the extractor (FastAPI). The interface is served from the same address (frontend/dist)."""
 import datetime
 import hashlib
+import json
 import logging
 import os
 import re
+import sqlite3
+import tempfile
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from threading import Lock, get_ident
@@ -19,8 +22,8 @@ from . import settings  # noqa: I001 - first: it puts the core folder on the pat
 from fpx import (equipment, fifa14, images, kitfonts, kitlook, kitprint, looks, package, preview, rx3, stadium3d,  # noqa: E402
                  workers)
 
-from . import chant_preview, details, dialogs, queries, views  # noqa: E402
-from .state import Basket, Exports, Selections, SourceHolder
+from . import basket_store, chant_preview, details, dialogs, queries, views  # noqa: E402
+from .state import Basket, Exports, Selections, SourceHolder, game_mark
 
 log = logging.getLogger('fpxapi')
 
@@ -848,17 +851,64 @@ class SelectionBody(BaseModel):
     name: str
 
 
+MAX_SELECTION_FILE = 32 * 1024 * 1024
+
+
+def _open_game() -> Optional[str]:
+    return game_mark(source.src) if source.state == 'ready' and source.src else None
+
+
+def _counts_of(data: dict) -> dict:
+    """What basket_counts gives for a basket that is not the current one."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, 'basket.sqlite')
+        basket_store.create(path, basket_store.rows_of(data))
+        return queries.counts(source.tables, path)
+
+
 @app.get('/api/selections')
 def list_selections():
+    game = _open_game()
+    if game:
+        try:
+            selections.count_missing(source.path, game, _counts_of)
+        except (OSError, sqlite3.Error):  # the list opens without them
+            log.exception('counting the saved selections failed')
     return selections.list()
 
 
 @app.post('/api/selections')
 def save_selection(body: SelectionBody):
     try:
-        return selections.save(body.name, basket.data, source.path)
+        return selections.save(body.name, basket.data, source.path, _open_game(),
+                               basket_counts() if source.state == 'ready' else None)
     except ValueError:
         raise ApiError(400, 'name_required')
+
+
+@app.post('/api/selections/import')
+async def import_selection(request: Request):
+    """Adds a downloaded selection file (the request body) to the saved ones; the basket stays as it is."""
+    content = bytearray()
+    async for part in request.stream():
+        content += part
+        if len(content) > MAX_SELECTION_FILE:
+            raise ApiError(400, 'invalid_selection_file')
+    try:
+        return selections.add_file(bytes(content))
+    except ValueError as e:
+        raise ApiError(400, 'newer_selection_file' if str(e) == 'version' else 'invalid_selection_file')
+
+
+@app.get('/api/selections/{sid}/file')
+def download_selection(sid: str):
+    try:
+        data = selections.to_file(sid)
+    except KeyError:
+        raise ApiError(404, 'not_found')
+    name = f'{_slug(data["name"]) or "selection"}.fpxselection.json'
+    return Response(json.dumps(data, ensure_ascii=False, indent=1).encode('utf-8'), media_type='application/json',
+                    headers={'Content-Disposition': f'attachment; filename="{name}"'})
 
 
 @app.post('/api/selections/{sid}/load')
@@ -868,7 +918,8 @@ def load_selection(sid: str):
     except KeyError:
         raise ApiError(404, 'not_found')
     basket.replace(data.get('basket') or {})
-    return basket_counts()
+    made_in, now = data.get('game'), _open_game()
+    return {**basket_counts(), 'other_game': bool(made_in and now and made_in != now)}
 
 
 @app.delete('/api/selections/{sid}')
@@ -882,8 +933,12 @@ def delete_selection(sid: str):
 
 # ---- export -------------------------------------------------------------------------------------------------------
 
+def _slug(name: str) -> str:
+    return re.sub(r'[^A-Za-z0-9._-]+', '-', name or '').strip('-.')[:60]
+
+
 def _file_name(patch_name: str) -> str:
-    slug = re.sub(r'[^A-Za-z0-9._-]+', '-', patch_name or '').strip('-.')[:60]
+    slug = _slug(patch_name)
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     return f'{slug + "-" if slug else ""}{stamp}{package.EXTENSION}'
 

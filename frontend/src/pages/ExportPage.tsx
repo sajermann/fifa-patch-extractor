@@ -8,9 +8,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, exportUrl } from '@/api/client'
-import type { BasketForm, ExportJob } from '@/api/types'
+import type { BasketForm, ExportJob, SavedSelection } from '@/api/types'
 import { Badge, Section } from '@/components/common/detail'
 import { ExportProgressDialog } from '@/components/common/ExportProgress'
+import { SelectionConfirmDialog, selectionCounts } from '@/components/common/savedSelections'
 import { BasketTree, TreeLegend } from '@/components/common/selectionTree'
 import { useI18n } from '@/i18n'
 import { useBasketOp, useBasketView, useStatus } from '@/state/queries'
@@ -195,14 +196,24 @@ function SavedSelections() {
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [asked, setAsked] = useState<{ action: 'delete' | 'replace'; selection: SavedSelection } | null>(null)
   const { data } = useQuery({ queryKey: ['selections'], queryFn: api.selections, enabled: open })
   const refresh = () => {
     // same keys as useBasketOp, so the "What goes in the package" tree and every list follow the loaded basket
     for (const k of ['selections', 'status', 'boots', 'gloves', 'balls', 'eyes', 'hair', 'beards', 'number_fonts', 'name_fonts', 'adboards', 'formations', 'formation', 'stadiums', 'nations', 'leagues', 'teams', 'players', 'stadium', 'nation', 'league', 'team', 'player', 'basket', 'tree']) void qc.invalidateQueries({ queryKey: [k] })
   }
-  const save = useMutation({ mutationFn: () => api.saveSelection(name), onSuccess: () => { toast.success(t('selections.saved')); setName(''); refresh() }, onError: (e: Error) => toast.error(e.message) })
-  const load = useMutation({ mutationFn: api.loadSelection, onSuccess: () => { toast.success(t('selections.loaded')); setOpen(false); refresh() }, onError: (e: Error) => toast.error(e.message) })
-  const remove = useMutation({ mutationFn: api.deleteSelection, onSuccess: refresh })
+  const save = useMutation({ mutationFn: api.saveSelection, onSuccess: () => { toast.success(t('selections.saved')); setName(''); setAsked(null); refresh() }, onError: (e: Error) => toast.error(e.message) })
+  const load = useMutation({ mutationFn: api.loadSelection, onSuccess: (r) => { toast.success(t('selections.loaded')); if (r.other_game) toast.warning(t('selections.otherGame'), { duration: 12000 }); setOpen(false); refresh() }, onError: (e: Error) => toast.error(e.message) })
+  const remove = useMutation({ mutationFn: api.deleteSelection, onSuccess: () => { setAsked(null); refresh() }, onError: (e: Error) => toast.error(e.message) })
+  const saveTyped = () => {
+    const same = data?.find((s) => s.name.trim().toLowerCase() === name.trim().toLowerCase()) // as the backend compares
+    if (same) setAsked({ action: 'replace', selection: same })
+    else save.mutate(name)
+  }
+  const confirm = () => {
+    if (asked?.action === 'replace') save.mutate(asked.selection.name)
+    else if (asked) remove.mutate(asked.selection.id)
+  }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -217,7 +228,7 @@ function SavedSelections() {
         </DialogHeader>
         <div className="flex gap-2">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('selections.namePlaceholder')} />
-          <Button disabled={!name.trim() || save.isPending} onClick={() => save.mutate()}>
+          <Button disabled={!name.trim() || !data || save.isPending} onClick={saveTyped}>
             <Save /> {t('selections.save')}
           </Button>
         </div>
@@ -227,19 +238,23 @@ function SavedSelections() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{s.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t('selections.counts', { looks: (s.eyes ?? 0) + (s.hair ?? 0) + (s.beards ?? 0) + (s.number_fonts ?? 0) + (s.name_fonts ?? 0), boots: s.boots ?? 0, gloves: s.gloves ?? 0, balls: s.balls ?? 0, adboards: s.adboards ?? 0, formations: s.formations ?? 0, stadiums: s.stadiums ?? 0, nations: s.nations ?? 0, leagues: s.leagues, teams: s.teams, players: s.players })} · {fmtDate(s.updated_at)}
+                  {selectionCounts(s, t)} · {fmtDate(s.updated_at)}
                 </p>
               </div>
               <Button size="sm" variant="outline" onClick={() => load.mutate(s.id)}>
                 <Upload /> {t('selections.load')}
               </Button>
-              <Button size="icon-sm" variant="ghost" aria-label={t('common.delete')} title={t('common.delete')} onClick={() => remove.mutate(s.id)}>
+              <Button size="icon-sm" variant="ghost" aria-label={t('selections.replaceHint')} title={t('selections.replaceHint')} onClick={() => setAsked({ action: 'replace', selection: s })}>
+                <Save />
+              </Button>
+              <Button size="icon-sm" variant="ghost" aria-label={t('common.delete')} title={t('common.delete')} onClick={() => setAsked({ action: 'delete', selection: s })}>
                 <Trash2 />
               </Button>
             </li>
           ))}
           {data && !data.length && <p className="text-sm text-muted-foreground">{t('selections.empty')}</p>}
         </ul>
+        <SelectionConfirmDialog asked={asked} busy={save.isPending || remove.isPending} onClose={() => setAsked(null)} onConfirm={confirm} />
       </DialogContent>
     </Dialog>
   )

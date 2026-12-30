@@ -2,6 +2,7 @@
 selections and the export jobs."""
 import copy
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -456,8 +457,23 @@ def _absorb_include_flags(basket: dict) -> None:
 
 # ---- saved selections -------------------------------------------------------------------------------------------
 
+SELECTION_FORMAT = 'fifa-patch-extractor-selection'
+SELECTION_VERSION = 1  # goes up when the shape of the file changes; a later field must be optional
+MAX_ID = 2 ** 63 - 1  # the biggest id the tables of the basket hold
+
+
+def game_mark(src: fifa14.Fifa14Source) -> str:
+    """Tells one game (patch) from another: a selection keeps only ids, and the same id may be another team in another
+    patch. The same for every language the names are read in."""
+    rows = [sorted((tid, str(r.get('teamname') or '')) for tid, r in src.teams.items()),
+            sorted((lid, str(r.get('leaguename') or '')) for lid, r in src.leagues.items()), sorted(src.players)]
+    return hashlib.sha256(json.dumps(rows).encode('ascii')).hexdigest()[:16]
+
+
 class Selections:
-    """Baskets saved under a name: <data>/selections/<id>.json."""
+    """Baskets saved under a name: <data>/selections/<id>.json. `game`: the game_mark of the game open when it was saved
+    (missing in the ones saved by older versions). `counts`: how many of each went in the package with that game, what
+    goes along with the teams, leagues and players included (queries.counts); null or missing = not known yet."""
 
     def __init__(self, folder: str):
         self.folder = folder
@@ -487,12 +503,13 @@ class Selections:
                 'adboards': len(b.get('adboards') or []),
                 'formations': len(b.get('formations') or []),
                 **{kind: len(b.get(kind) or []) for kind in EQUIPMENT_LISTS},
-                'players': len(players)}
+                'players': len(players), **(d.get('counts') or {}), 'counted': bool(d.get('counts'))}
 
     def list(self) -> list[dict]:
         return sorted((self._summary(d) for d in self._all()), key=lambda s: s['updated_at'] or '', reverse=True)
 
-    def save(self, name: str, basket: dict, source_path: str | None) -> dict:
+    def save(self, name: str, basket: dict, source_path: str | None, game: str | None = None,
+             counts: dict | None = None) -> dict:
         name = (name or '').strip()
         if not name:
             raise ValueError('name')
@@ -500,9 +517,57 @@ class Selections:
         now = _now()
         data = {'id': same['id'] if same else uuid.uuid4().hex, 'name': name,
                 'created_at': same.get('created_at', now) if same else now, 'updated_at': now,
-                'source_path': source_path, 'basket': basket}
+                'source_path': source_path, 'game': game, 'counts': counts, 'basket': basket}
         _write_json(self._path(data['id']), data)
         return self._summary(data)
+
+    def count_missing(self, source_path: str | None, game: str, count) -> None:
+        """Counts, once, the selections of the open game that have no counts yet (`count`: basket -> counts)."""
+        for d in self._all():
+            same = d['game'] == game if d.get('game') else bool(d.get('source_path') and d['source_path'] == source_path)
+            if same and not d.get('counts'):
+                d['counts'] = count(Basket._clean(d.get('basket')))
+                _write_json(self._path(d['id']), d)
+
+    def to_file(self, sid: str) -> dict:
+        """What the downloaded file holds: no id and no folder of this computer."""
+        data = self.get(sid)
+        return {'format': SELECTION_FORMAT, 'version': SELECTION_VERSION, 'name': data.get('name'),
+                'game': data.get('game'), 'counts': data.get('counts'), 'basket': data.get('basket') or {}}
+
+    def add_file(self, content: bytes) -> dict:
+        """Adds the selection of a downloaded file, always as a new one: a name already in use gets a number.
+        ValueError('version'): made by a newer app; any other ValueError: not a selection file."""
+        try:
+            data = json.loads(content.decode('utf-8-sig'))
+            if not isinstance(data, dict) or data.get('format') != SELECTION_FORMAT:
+                raise ValueError('format')
+            version, name, game = data.get('version'), data.get('name'), data.get('game')
+            if type(version) is not int or not isinstance(name, str) or not name.strip():
+                raise ValueError('fields')
+            if version <= SELECTION_VERSION:
+                if not isinstance(data.get('basket'), dict):
+                    raise ValueError('basket')
+                basket = Basket._clean(data['basket'])
+                for rows in basket_store.rows_of(basket).values():
+                    if any(isinstance(v, int) and abs(v) > MAX_ID for row in rows for v in row):
+                        raise ValueError('id')
+                json.dumps([name, basket], ensure_ascii=False).encode('utf-8')  # text no file can hold
+        except (TypeError, AttributeError, RecursionError) as e:
+            raise ValueError('damaged') from e
+        if version > SELECTION_VERSION:
+            raise ValueError('version')
+        used = {d['name'].strip().lower() for d in self._all()}
+        name = base = name.strip()
+        n = 2
+        while name.lower() in used:
+            name = f'{base} ({n})'
+            n += 1
+        counts = data.get('counts')
+        if not isinstance(counts, dict) or not all(k in empty_basket() and type(n) is int and 0 <= n <= MAX_ID
+                                                   for k, n in counts.items()):
+            counts = None
+        return self.save(name, basket, None, game if isinstance(game, str) else None, counts)
 
     def get(self, sid: str) -> dict:
         data = _read_json(self._path(sid))

@@ -569,6 +569,8 @@ export interface SavedSelection {
   created_at: string | null
   updated_at: string | null
   source_path: string | null
+  /** false: only what was picked is known, not what goes along with it (its game has not been open since) */
+  counted: boolean
   nations?: number
   stadiums?: number
   adboards?: number

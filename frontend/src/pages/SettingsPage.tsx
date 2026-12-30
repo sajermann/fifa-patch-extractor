@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { api } from '@/api/client'
 import type { Config, Status } from '@/api/types'
 import { Facts, Section } from '@/components/common/detail'
+import { SelectionFilesSection } from '@/components/common/savedSelections'
 import { useI18n } from '@/i18n'
 import { APP_NAME, APP_VERSION, AUTHOR_GITHUB, AUTHOR_NAME, REPO_URL } from '@/lib/about'
 import { exportResourcesErrors, plannedThreads, useMachine, type ExportResourcesValue } from '@/lib/exportResources'
@@ -63,6 +64,7 @@ export function SettingsPage() {
         </div>
       </Section>
       {status && <ResourcesSection status={status} />}
+      <SelectionFilesSection />
       <Section title={t('settings.about')}>
         <Facts
           items={[

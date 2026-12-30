@@ -216,6 +216,66 @@ def test_selections(client):
     assert client.get('/api/selections').json() == []
 
 
+def test_selection_counts_what_goes_along(client):
+    """A saved selection shows the same counts as the header, whoever saved it."""
+    from fpxapi import main
+    client.post('/api/basket', json={'op': 'add_league', 'args': {'id': fakegame.LEAGUE}})
+    header = client.get('/api/basket').json()['counts']
+    assert header['stadiums'] == 1 and header['boots'] == 1
+    saved = client.post('/api/selections', json={'name': 'Along'}).json()
+
+    def shown():
+        return next(s for s in client.get('/api/selections').json() if s['id'] == saved['id'])
+    assert saved['counted'] and {k: shown()[k] for k in header} == header
+    path = main.selections._path(saved['id'])
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+
+    def rewrite(**fields):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({k: v for k, v in {**data, **fields}.items() if v is not None}, f)
+    rewrite(counts=None, game='another')  # of a game that is not open: not known
+    assert shown()['counted'] is False
+    rewrite(counts=None, game=None)  # saved by an older version, from the open folder
+    assert {k: shown()[k] for k in header} == header and shown()['updated_at'] == saved['updated_at']
+    rewrite(counts=None)
+    assert {k: shown()[k] for k in header} == header
+    client.delete(f'/api/selections/{saved["id"]}')
+
+
+def test_selection_file(client):
+    """A selection goes out as a file and comes back as a new one, on this computer or on another."""
+    client.post('/api/basket', json={'op': 'add_team', 'args': {'id': fakegame.SMALL_TEAM}})
+    saved = client.post('/api/selections', json={'name': 'Série A / 26'}).json()
+    r = client.get(f'/api/selections/{saved["id"]}/file')
+    assert 'filename="S-rie-A-26.fpxselection.json"' in r.headers['content-disposition']
+    data = r.json()
+    assert set(data) == {'format', 'version', 'name', 'game', 'counts', 'basket'} and data['game']  # no folder of this computer
+    client.post('/api/basket', json={'op': 'clear'})
+    added = client.post('/api/selections/import', content=r.content).json()
+    assert added['name'] == 'Série A / 26 (2)' and added['id'] != saved['id'] and added['players'] == 6
+    assert client.get('/api/basket').json()['counts']['players'] == 0  # the basket waits for Load
+    loaded = client.post(f'/api/selections/{added["id"]}/load').json()
+    assert loaded['players'] == 6 and loaded['other_game'] is False
+    other = client.post('/api/selections/import', content=json.dumps({**data, 'name': 'Other', 'game': 'x'})).json()
+    assert client.post(f'/api/selections/{other["id"]}/load').json()['other_game'] is True
+    total = len(client.get('/api/selections').json())
+
+    def refused(content):
+        answer = client.post('/api/selections/import', content=content)
+        assert answer.status_code == 400
+        return answer.json()['detail']['code']
+    for bad in (b'', b'\xff\x00', b'[]', b'{}', json.dumps({**data, 'format': 'x'}), json.dumps({**data, 'name': ' '}),
+                json.dumps({**data, 'basket': []}), json.dumps({**data, 'basket': {'nations': None}}),
+                json.dumps({**data, 'basket': {'players': [2 ** 70]}}), json.dumps({**data, 'name': '\ud800'})):
+        assert refused(bad) == 'invalid_selection_file'
+    assert refused(json.dumps({**data, 'version': 2})) == 'newer_selection_file'
+    assert len(client.get('/api/selections').json()) == total
+    assert client.get('/api/selections/abc/file').status_code == 404
+    for s in client.get('/api/selections').json():
+        client.delete(f'/api/selections/{s["id"]}')
+
+
 def test_selection_keeps_package_fields(client):
     """Each saved selection keeps the Package fields; loading one brings them back."""
     form = {'patch_name': 'Patch A', 'credits': 'Me', 'credits_url': 'https://a.example', 'include_originals': False}
